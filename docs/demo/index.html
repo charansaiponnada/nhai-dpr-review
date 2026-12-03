@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NHAI DPR Review Demo</title>
+    <style>
+      body{font-family:Segoe UI,Arial,sans-serif;margin:0;background:#f4efe5;color:#1f2a2e}
+      .wrap{max-width:1100px;margin:0 auto;padding:32px 20px}
+      .card{background:#fffdfa;border:1px solid #d8ccb7;border-radius:16px;padding:20px;margin:14px 0}
+      code,pre{background:#f5efe3;border-radius:8px} pre{padding:14px;overflow:auto}
+      .muted{color:#5d676d} .pill{display:inline-block;padding:3px 10px;border-radius:999px;background:#fff3e3;border:1px solid #f0d6b1;color:#b45309;font-size:12px}
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <span class="pill">Demo / documentation page</span>
+      <h1>NHAI DPR Review Assistant</h1>
+      <p class="muted">Evidence-first, rule-led DPR review. Machine-generated observations are drafts for officer review; no finding is emitted without evidence.</p>
+      <div class="card">
+        <h2>Run locally</h2>
+        <pre>pip install -e ".[dev]"
+nhai-review run "path/to/dpr-package" --out out
+nhai-review serve --out out --port 8787</pre>
+        <p>Open <code>http://127.0.0.1:8787</code> to review findings, filter by rule/severity/verdict, and inspect evidence.</p>
+      </div>
+      <div class="card">
+        <h2>What the UI shows</h2>
+        <ul>
+          <li>Run summary: FAIL/ALERT/MANUAL counts, severity, rule pass/fail table.</li>
+          <li>Finding detail: rule id, verdict, severity, detail, suggested action.</li>
+          <li>Evidence: document/page/bbox or sheet/cell, extracted text, extraction method, confidence.</li>
+          <li>Manifest: files hashed, extraction stats, skipped/unhandled files.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2>Safety and data policy</h2>
+        <ul>
+          <li>Local-only runtime; no document content sent to hosted APIs.</li>
+          <li>Sample DPR material is not committed/published; outputs are git-ignored.</li>
+          <li>Rules decide verdict/severity; models may assist extraction only behind a local interface.</li>
+        </ul>
+      </div>
+    </div>
+  </body>
+</html>

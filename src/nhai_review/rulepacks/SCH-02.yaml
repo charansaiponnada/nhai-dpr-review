@@ -1,0 +1,32 @@
+id: SCH-02
+family: schedule
+stage: 1
+title: Length equals To minus From
+interpretation: >
+  In a chainage-range schedule the Length column must equal the span between To and From.
+  Differences above the tolerance are failures; large differences change quantities and are
+  escalated to major.
+inputs: [TCS_RANGE, SCHEDULE_RANGE]
+check: schedule.length_equals_span
+params: {tolerance_m: 0.5, major_diff_m: 10, entity_types: [TCS_RANGE, SCHEDULE_RANGE]}
+source: project
+severity: minor
+suggested_action: >
+  Correct the Length column or the chainages and confirm against the plan and profile.
+tests:
+  - name: matching length passes
+    entities:
+      - {from: '27+240', to: '28+700', length: 1460}
+    expect: {PASS: 1, FAIL: 0}
+  - name: small difference fails
+    entities:
+      - {from: '27+240', to: '28+700', length: 1450.0}
+    expect: {FAIL: 1}
+  - name: within tolerance passes
+    entities:
+      - {from: '27+240', to: '28+700', length: 1460.4}
+    expect: {PASS: 1}
+  - name: unreadable length raises an alert
+    entities:
+      - {from: '27+240', to: '28+700', length: 'abc'}
+    expect: {ALERT: 1, FAIL: 0}

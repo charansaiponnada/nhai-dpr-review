@@ -1,0 +1,22 @@
+# Local development database (PostgreSQL 16 + PostGIS). Not exercised by the CLI yet.
+# Bound to localhost only; the password below is for local development, never for deployment.
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: nhai
+      POSTGRES_PASSWORD: nhai_dev_only
+      POSTGRES_DB: nhai
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nhai -d nhai"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

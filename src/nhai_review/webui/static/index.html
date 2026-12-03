@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NHAI DPR Review</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="bg"></div>
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">NHAI Innovation Hackathon 8.0 · Evidence-first review</p>
+        <h1>DPR Review Assistant</h1>
+        <p class="sub">Machine-generated observations, pending officer review. Every finding links to extracted evidence.</p>
+      </div>
+      <div class="topbar-meta">
+        <div class="meta-pill" id="packageName">Loading...</div>
+        <div class="meta-pill muted" id="generatedAt"></div>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="panel summary-panel">
+        <div class="panel-head">
+          <h2>Run Summary</h2>
+          <span class="badge" id="noticeBadge">Draft findings</span>
+        </div>
+        <div class="stats" id="stats"></div>
+        <div class="rule-table-wrap">
+          <table class="rule-table">
+            <thead><tr><th>Rule</th><th>Checked</th><th>Pass</th><th>Fail</th><th>Alert</th><th>Manual</th><th>NA</th></tr></thead>
+            <tbody id="ruleSummaryBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel controls-panel">
+        <div class="controls">
+          <label class="search">
+            <span>Search</span>
+            <input id="searchInput" type="search" placeholder="rule, title, detail, document, sheet..." />
+          </label>
+          <label>
+            <span>Verdict</span>
+            <select id="verdictFilter"><option value="">All</option></select>
+          </label>
+          <label>
+            <span>Severity</span>
+            <select id="severityFilter"><option value="">All</option></select>
+          </label>
+          <label>
+            <span>Rule</span>
+            <select id="ruleFilter"><option value="">All</option></select>
+          </label>
+          <button id="resetBtn" class="ghost">Reset</button>
+        </div>
+        <div class="result-count" id="resultCount"></div>
+      </section>
+
+      <section class="workspace">
+        <section class="panel findings-panel">
+          <div class="panel-head"><h2>Findings</h2></div>
+          <div id="findingsList" class="findings-list"></div>
+        </section>
+        <aside class="panel detail-panel">
+          <div class="panel-head"><h2>Finding Detail</h2></div>
+          <div id="detail" class="detail empty">Select a finding to inspect evidence.</div>
+        </aside>
+      </section>
+
+      <section class="panel manifest-panel">
+        <div class="panel-head"><h2>Package & Extraction</h2></div>
+        <div class="manifest-grid">
+          <div>
+            <h3>Files</h3>
+            <div id="filesList" class="simple-list"></div>
+          </div>
+          <div>
+            <h3>Extraction</h3>
+            <div id="extractionList" class="simple-list"></div>
+          </div>
+          <div>
+            <h3>Skipped / Not handled</h3>
+            <div id="skippedList" class="simple-list"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <template id="findingCardTpl">
+      <button class="finding-card">
+        <div class="finding-top">
+          <span class="pill rule"></span>
+          <span class="pill verdict"></span>
+          <span class="pill severity"></span>
+        </div>
+        <div class="finding-title"></div>
+        <div class="finding-detail"></div>
+        <div class="finding-foot"></div>
+      </button>
+    </template>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

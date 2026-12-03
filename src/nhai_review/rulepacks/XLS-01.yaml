@@ -1,0 +1,17 @@
+id: XLS-01
+family: workbook
+stage: 1
+title: Error values in the cost workbook, ranked by lineage
+interpretation: >
+  A cached error value (#REF!, #N/A, #VALUE!, #DIV/0!, #NAME?) means a calculation is broken.
+  Its severity depends on where it flows: an error inside or feeding a RECAP total is critical;
+  one masked on its way to a RECAP total (for example by IFERROR) is major; one in a visible
+  sheet or feeding other visible sheets is minor; one in a hidden sheet nothing reads is advisory.
+inputs: []
+check: workbook.error_cells
+source: project
+severity: minor
+suggested_action: >
+  Repair or remove the broken reference, then confirm the RECAP totals still tie to the
+  abstract sheets.
+tests: []

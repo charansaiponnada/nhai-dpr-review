@@ -1,0 +1,16 @@
+id: XLS-03
+family: workbook
+stage: 1
+title: Every sheet carries the same project title
+interpretation: >
+  Sheets copied from another project keep that project's title. The majority title is taken as
+  the master; a sheet whose title shares fewer than 60 percent of its words with the master is
+  flagged. It is advisory when hidden and unused, and rises when a visible sheet reads it.
+inputs: []
+check: workbook.foreign_project_names
+params: {name_similarity: 0.6}
+source: project
+severity: advisory
+suggested_action: >
+  Confirm the sheet belongs to this project; remove it or correct its title and data.
+tests: []

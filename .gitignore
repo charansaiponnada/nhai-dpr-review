@@ -1,0 +1,38 @@
+# Sample DPR material must never be committed, shared or published (NHAI hackathon terms).
+data/
+sample/
+*.pdf
+*.xlsx
+*.xlsm
+*.xls
+*.pptx
+*.kmz
+*.kml
+*.zip
+*.csv
+!tests/fixtures/README.md
+
+# outputs
+out/
+runs/
+*.log
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+
+# local
+.commandcode/
+.env
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

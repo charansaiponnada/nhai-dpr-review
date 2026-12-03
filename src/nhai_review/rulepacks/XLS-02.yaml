@@ -1,0 +1,16 @@
+id: XLS-02
+family: workbook
+stage: 1
+title: Visible sheets that read hidden sheets
+interpretation: >
+  Hidden sheets are parsed, never ignored. A visible sheet that reads a hidden sheet depends on
+  content a reviewer cannot see by default. This is advisory when the hidden sheet is clean and
+  rises when it holds errors or another project's title, or when a RECAP sheet is the reader.
+inputs: []
+check: workbook.hidden_dependencies
+params: {name_similarity: 0.6}
+source: project
+severity: advisory
+suggested_action: >
+  Unhide and review the sheet, or replace the reference with the value it supplies.
+tests: []
