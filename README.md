@@ -199,7 +199,7 @@ nhai-review run "path/to/your/package" --out out/run
 nhai-review serve --out out/run --package "path/to/your/package"
 ```
 
-Everyone else can try the tool on the synthetic package (`python scripts/make_demo_package.py`),
+Everyone else can try the tool on the synthetic package (`python scripts/make_demo_package.py out/demo-package`),
 or on any DPR they are allowed to use. More on NHAI at [nhai.gov.in](https://nhai.gov.in).
 
 ## Repository layout
