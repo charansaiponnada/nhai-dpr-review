@@ -4,105 +4,123 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>NHAI DPR Review Assistant</title>
+    <link rel="icon" type="image/svg+xml" href="/icon.svg">
+    <script>
+      // Apply the saved theme before first paint: light, dark or system (default).
+      (function () {
+        var pref = localStorage.getItem('dpr-theme') || 'system';
+        var dark = pref === 'dark' || (pref === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      })();
+    </script>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
     <header class="top">
-      <div class="brand">
-        <div class="logo" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19 10 5h4l6 14"/><path d="M12 9v2M12 14v2"/></svg>
-        </div>
+      <div class="top-left">
+        <button class="icon-btn only-narrow" id="filesToggle" data-tip="Files" aria-label="Show files"></button>
+        <img class="logo" src="/icon.svg" alt="" width="30" height="30">
         <div class="brand-text">
           <div class="title">DPR Review Assistant</div>
-          <div class="crumb" id="crumb">Loading run…</div>
+          <div class="crumb" id="crumb"><span class="sk sk-line" style="width:180px"></span></div>
         </div>
       </div>
 
-      <nav class="views" role="tablist" aria-label="Views">
-        <button class="view on" data-view="review" role="tab">Review</button>
-        <button class="view" data-view="rules" role="tab">Rules</button>
-        <button class="view" data-view="package" role="tab">Package</button>
+      <nav class="tabs" role="tablist" aria-label="Views">
+        <button class="tab on" data-view="review" role="tab" aria-selected="true"></button>
+        <button class="tab" data-view="rules" role="tab" aria-selected="false"></button>
+        <button class="tab" data-view="package" role="tab" aria-selected="false"></button>
       </nav>
 
       <div class="top-right">
         <div class="progress" id="progress" title="Officer decisions recorded"></div>
-        <div class="model">
-          <button class="btn outline" id="modelBtn" aria-haspopup="menu" aria-expanded="false">
-            <span class="pulse"></span><span id="modelName">Rules engine</span>
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+        <div class="dropdown" id="engine">
+          <button class="btn outline" id="engineBtn" aria-haspopup="menu" aria-expanded="false">
+            <span class="status-dot"></span><span class="hide-sm">Rules engine</span>
+            <span class="pill hide-sm" id="engineCount"></span><span class="ico" data-icon="chevronDown"></span>
           </button>
-          <div class="menu" id="modelMenu" role="menu" hidden></div>
+          <div class="menu" id="engineMenu" role="menu"></div>
         </div>
-        <button class="btn primary" id="exportBtn">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
-          Export
-        </button>
+        <button class="btn primary" id="exportBtn" data-tip="Export the filtered list as CSV"><span class="ico" data-icon="download"></span><span class="hide-sm">Export</span></button>
+        <div class="seg theme" id="themeSeg" role="radiogroup" aria-label="Theme">
+          <button data-theme="light" data-tip="Light" aria-label="Light theme"><span class="ico" data-icon="sun"></span></button>
+          <button data-theme="dark" data-tip="Dark" aria-label="Dark theme"><span class="ico" data-icon="moon"></span></button>
+          <button data-theme="system" data-tip="System" aria-label="System theme"><span class="ico" data-icon="monitor"></span></button>
+        </div>
+        <button class="btn outline only-narrow" id="sugToggle" aria-label="Show suggestions"><span class="ico" data-icon="listChecks"></span><span class="pill" id="sugToggleCount"></span></button>
       </div>
     </header>
 
+    <div class="scrim" id="scrim" hidden></div>
+
     <main id="view-review" class="ide">
-      <aside class="pane files" aria-label="Package files">
-        <div class="pane-head"><span>Files</span><span class="muted" id="fileCount"></span></div>
-        <div class="tree" id="tree"></div>
-        <div class="legend">
-          <span><i class="dot b-critical"></i>Critical</span><span><i class="dot b-major"></i>Major</span>
-          <span><i class="dot b-minor"></i>Minor</span><span><i class="dot b-advisory"></i>Advisory</span>
-          <span><i class="dot b-manual"></i>Manual</span><span><i class="dot b-alert"></i>Could not check</span>
+      <aside class="pane side" id="side" aria-label="Package files">
+        <nav class="side-nav" id="sideNav"></nav>
+        <div class="side-head">
+          <span>Documents</span>
+          <span class="pill" id="fileCount"></span>
+          <span class="grow"></span>
+          <button class="icon-btn" id="sideCollapse" data-tip="Collapse sidebar" aria-label="Collapse sidebar"><span class="ico" data-icon="panelLeft"></span></button>
         </div>
+        <div class="tree" id="tree">
+          <div class="sk sk-row"></div><div class="sk sk-row"></div><div class="sk sk-row"></div><div class="sk sk-row"></div>
+        </div>
+        <div class="stats" id="stats"></div>
       </aside>
 
       <section class="pane doc" aria-label="Source document">
-        <div class="pane-head doc-head">
+        <div class="doc-head">
+          <button class="icon-btn" id="sideExpand" data-tip="Show sidebar" aria-label="Show sidebar" hidden><span class="ico" data-icon="panelLeft"></span></button>
           <div class="doc-title" id="docTitle"></div>
+          <div class="doc-meta" id="docMeta"></div>
+          <span class="grow"></span>
           <div class="doc-tools" id="docTools">
-            <div class="pager" id="pager">
-              <button class="icon-btn" id="pagePrev" aria-label="Previous page">‹</button>
-              <span><span id="pageNow">1</span> of <span id="pageTotal">1</span></span>
-              <button class="icon-btn" id="pageNext" aria-label="Next page">›</button>
+            <div class="group" id="pager">
+              <button class="icon-btn" id="pagePrev" data-tip="Previous page" aria-label="Previous page"><span class="ico" data-icon="chevronLeft"></span></button>
+              <span class="num"><span id="pageNow">1</span> / <span id="pageTotal">1</span></span>
+              <button class="icon-btn" id="pageNext" data-tip="Next page" aria-label="Next page"><span class="ico" data-icon="chevronRight"></span></button>
             </div>
-            <span class="muted" id="docInfo"></span>
-            <div class="zoom">
-              <button class="icon-btn" id="zoomOut" aria-label="Zoom out">−</button>
-              <span id="zoomLbl">100%</span>
-              <button class="icon-btn" id="zoomIn" aria-label="Zoom in">+</button>
+            <div class="group" id="zoom">
+              <button class="icon-btn" id="zoomOut" data-tip="Zoom out" aria-label="Zoom out"><span class="ico" data-icon="minus"></span></button>
+              <span class="num" id="zoomLbl">100%</span>
+              <button class="icon-btn" id="zoomIn" data-tip="Zoom in" aria-label="Zoom in"><span class="ico" data-icon="plus"></span></button>
             </div>
           </div>
         </div>
-        <div class="doc-body" id="docBody"></div>
+        <div class="doc-body" id="docBody">
+          <div class="pages"><div class="sk sk-page"></div></div>
+        </div>
       </section>
 
-      <aside class="pane suggest" aria-label="Suggestions">
-        <div class="pane-head">
-          <span>Suggestions <span class="count" id="sugCount"></span></span>
-          <div class="seg" id="statusSeg" role="radiogroup" aria-label="Review status">
-            <button data-status="all" class="on">All</button>
-            <button data-status="open">Open</button>
-            <button data-status="reviewed">Reviewed</button>
+      <aside class="pane suggest" id="suggest" aria-label="Suggestions">
+        <div class="sug-head">
+          <div class="sug-title-row">
+            <span class="h">Suggestions</span><span class="pill" id="sugCount"></span>
+            <span class="grow"></span>
+            <div class="seg" id="statusSeg" role="tablist" aria-label="Review status">
+              <button data-status="all" class="on" role="tab">All</button>
+              <button data-status="open" role="tab">Open</button>
+              <button data-status="reviewed" role="tab">Reviewed</button>
+            </div>
+            <button class="icon-btn only-narrow" id="sugClose" aria-label="Close suggestions"><span class="ico" data-icon="x"></span></button>
           </div>
-        </div>
-        <div class="sug-tools">
-          <div class="search">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <label class="search">
+            <span class="ico" data-icon="search"></span>
             <input id="searchInput" type="search" placeholder="Search rule, chainage, sheet, page…" aria-label="Search" />
-          </div>
-          <div class="chips" id="sevChips"></div>
+            <kbd id="kbdK">Ctrl K</kbd>
+          </label>
+          <div class="pills" id="sevChips"></div>
         </div>
-        <div class="sug-list" id="sugList" tabindex="0"></div>
+        <div class="sug-list" id="sugList" tabindex="0">
+          <div class="sk sk-card"></div><div class="sk sk-card"></div><div class="sk sk-card"></div>
+        </div>
         <div class="sug-nav">
-          <button class="btn outline sm" id="prevSug">↑ Previous</button>
-          <span class="muted" id="sugPos"></span>
-          <button class="btn outline sm" id="nextSug">Next ↓</button>
+          <button class="btn ghost sm" id="prevSug"><span class="ico" data-icon="chevronUp"></span>Previous</button>
+          <span class="muted num" id="sugPos"></span>
+          <button class="btn ghost sm" id="nextSug">Next<span class="ico" data-icon="chevronDown"></span></button>
         </div>
       </aside>
     </main>
-
-    <footer class="status" id="statusBar">
-      <span id="stRun">Loading…</span>
-      <span class="grow"></span>
-      <span id="stDoc"></span>
-      <span>Local only · no network</span>
-      <span><kbd>j</kbd>/<kbd>k</kbd> move · <kbd>a</kbd> accept · <kbd>r</kbd> reject</span>
-    </footer>
 
     <main id="view-rules" class="page-view" hidden>
       <div class="page-inner">
@@ -126,6 +144,7 @@
     <main id="view-package" class="page-view" hidden>
       <div class="page-inner">
         <h2>Package</h2>
+        <p class="lede">What was read, how, and what could not be read yet. File hashes make the run reproducible.</p>
         <div class="pkg-grid">
           <div class="card"><h3>Files read</h3><div id="filesList" class="simple-list"></div></div>
           <div class="card"><h3>Extraction</h3><div id="extractionList" class="simple-list"></div></div>
@@ -133,6 +152,35 @@
         </div>
       </div>
     </main>
+
+    <footer class="status" id="statusBar">
+      <span class="status-dot"></span><span id="stRun">Loading…</span>
+      <span class="grow"></span>
+      <span id="stDoc" class="hide-sm"></span>
+      <span class="hide-sm">Local only · no network</span>
+      <span class="hide-sm"><kbd>j</kbd> <kbd>k</kbd> move · <kbd>a</kbd> accept · <kbd>r</kbd> reject · <kbd>i</kbd> needs info</span>
+    </footer>
+
+    <div class="toasts" id="toasts" aria-live="polite"></div>
+
+    <div class="dialog-wrap" id="dialog" hidden>
+      <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dlgTitle" aria-describedby="dlgText">
+        <h3 id="dlgTitle"></h3>
+        <p id="dlgText" class="muted"></p>
+        <div class="dialog-actions">
+          <button class="btn outline" id="dlgCancel">Cancel</button>
+          <button class="btn danger" id="dlgOk">Confirm</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="dialog-wrap" id="palette" hidden>
+      <div class="dialog cmd" role="dialog" aria-modal="true" aria-label="Go to file or observation">
+        <label class="cmd-input"><span class="ico" data-icon="search"></span><input id="cmdInput" placeholder="Go to a file or an observation…" autocomplete="off" /></label>
+        <div class="cmd-list" id="cmdList" role="listbox"></div>
+        <div class="cmd-foot muted"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span></div>
+      </div>
+    </div>
 
     <script src="/app.js"></script>
   </body>
