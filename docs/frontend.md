@@ -8,18 +8,34 @@ for officer review.
 
 ```bash
 nhai-review run "path/to/package" --out out
-nhai-review serve --out out --host 127.0.0.1 --port 8787
+nhai-review serve --out out --host 127.0.0.1 --port 8787 --package "path/to/package"
 ```
+
+`--package` is optional. With it, each evidence card gets **Show in source**: the PDF page
+rendered with the evidence highlighted, or the workbook cells around the cited cell. Sources are
+opened read-only.
 
 Open `http://127.0.0.1:8787`.
 
 ## What it shows
 
-- **Run summary**: package name, generation time, finding counts, severity counts, rule summary table.
-- **Findings list**: filter/search by rule, verdict, severity, and text.
-- **Finding detail**: title, rule, verdict, severity, status, machine-generated label, detail, suggested action.
-- **Evidence**: each evidence reference resolves to document/page/bbox or workbook sheet/cell, extracted text, extraction method, and confidence.
-- **Manifest/extraction**: file hashes/sizes, extraction stats, skipped files.
+- **Observations**: severity strip (critical, major, minor, advisory, manual check, could not
+  check; each is a filter), family chips, search, review-status filter, CSV export. The list is
+  sorted by severity; `j`/`k` or arrow keys move through it.
+- **Finding detail**: verdict, severity, the rule's plain-language interpretation and threshold
+  source, detail, suggested action, and every evidence reference with its locator.
+- **Officer review**: accept, reject or ask for information, with a note. Decisions are saved to
+  `review.json` in the output folder; findings themselves are never edited.
+- **Rules & coverage**: every rule, what it checked, and how many items passed.
+- **Package**: files, hashes, extraction stats and skipped files.
+
+## API
+
+- `GET /api/run`: findings, evidence, manifest, report and saved reviews.
+- `GET /api/source?id=<evidence id>`: PNG for PDF evidence, JSON cell window for workbook
+  evidence, file list for package evidence. Needs `--package`.
+- `POST /api/review` `{finding_id, status, note}`: status is draft, accepted, rejected or
+  needs_info. Unknown finding ids are rejected.
 
 ## Design constraints
 
@@ -30,8 +46,8 @@ Open `http://127.0.0.1:8787`.
 
 ## Files
 
-- `src/nhai_review/webui/server.py` — stdlib ThreadingHTTPServer, `/api/run`, static file serving.
+- `src/nhai_review/webui/server.py` — stdlib ThreadingHTTPServer, `/api/run`, `/api/source`, `/api/review`, static files.
 - `src/nhai_review/webui/static/index.html` — layout.
 - `src/nhai_review/webui/static/app.js` — data loading, filters, detail rendering.
 - `src/nhai_review/webui/static/styles.css` — styling/print layout.
-- `tests/test_webui.py` — API/static smoke test.
+- `tests/test_webui.py` — API, static, source preview and review tests.

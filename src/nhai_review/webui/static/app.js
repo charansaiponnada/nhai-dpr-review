@@ -1,182 +1,353 @@
+// Local review UI. Reads /api/run, shows observations with their evidence, previews evidence in
+// the source document (/api/source) and saves officer decisions (/api/review). No external calls.
+
+const FAMILY_LABELS = {
+  crossdoc: 'Cross-document',
+  schedule: 'Technical schedules',
+  estimate: 'Cost estimate',
+  workbook: 'Workbook integrity',
+  package: 'Completeness',
+  extraction: 'Extraction',
+};
+const SEVERITY_LABELS = {
+  critical: 'Critical',
+  major: 'Major',
+  minor: 'Minor',
+  advisory: 'Advisory',
+};
+const REVIEW_LABELS = { draft: 'Not reviewed', accepted: 'Accepted', rejected: 'Rejected', needs_info: 'Needs info' };
+
 const state = {
   data: null,
   evidence: new Map(),
+  rules: new Map(),
+  reviews: {},
   filtered: [],
   selectedId: null,
+  family: '',
+  bucket: '',
 };
 
+const $ = id => document.getElementById(id);
 const els = {
-  packageName: document.getElementById('packageName'),
-  generatedAt: document.getElementById('generatedAt'),
-  stats: document.getElementById('stats'),
-  ruleSummaryBody: document.getElementById('ruleSummaryBody'),
-  findingsList: document.getElementById('findingsList'),
-  detail: document.getElementById('detail'),
-  searchInput: document.getElementById('searchInput'),
-  verdictFilter: document.getElementById('verdictFilter'),
-  severityFilter: document.getElementById('severityFilter'),
-  ruleFilter: document.getElementById('ruleFilter'),
-  resetBtn: document.getElementById('resetBtn'),
-  resultCount: document.getElementById('resultCount'),
-  filesList: document.getElementById('filesList'),
-  extractionList: document.getElementById('extractionList'),
-  skippedList: document.getElementById('skippedList'),
-  tpl: document.getElementById('findingCardTpl'),
+  packageLine: $('packageLine'), strip: $('strip'), families: $('families'),
+  search: $('searchInput'), reviewFilter: $('reviewFilter'), reset: $('resetBtn'),
+  exportBtn: $('exportBtn'), count: $('resultCount'), list: $('findingsList'), detail: $('detail'),
+  rulesBody: $('rulesBody'), filesList: $('filesList'), extractionList: $('extractionList'),
+  skippedList: $('skippedList'),
 };
 
 function esc(s) {
-  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-}
-function fmtVerdict(v) { return v === 'MANUAL_CHECK' ? 'MANUAL CHECK' : v; }
-function sevClass(s) { return s ? s.toLowerCase() : 'none'; }
-function shortText(s, n=160) { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n-1) + '…' : t; }
-
-function buildEvidenceMap(data) {
-  state.evidence.clear();
-  for (const ev of data.evidence || []) state.evidence.set(ev.id, ev);
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-function countBy(items, keyFn) {
-  const m = new Map();
-  for (const it of items) { const k = keyFn(it); m.set(k, (m.get(k) || 0) + 1); }
-  return m;
+function family(f) {
+  const rule = state.rules.get(f.rule_id);
+  return rule ? rule.family : (f.rule_id.startsWith('EXT') ? 'extraction' : 'other');
 }
 
-function renderStats() {
-  const findings = state.data.findings || [];
-  const verdicts = countBy(findings, f => f.verdict);
-  const sevs = countBy(findings.filter(f => f.verdict === 'FAIL'), f => f.severity || 'none');
-  const cards = [
-    ['Findings', findings.length, 'all rule outcomes except PASS rows in list'],
-    ['FAIL', verdicts.get('FAIL') || 0, 'needs review/fix'],
-    ['ALERT', verdicts.get('ALERT') || 0, 'could not be fully checked'],
-    ['MANUAL', verdicts.get('MANUAL_CHECK') || 0, 'officer judgement'],
-    ['Critical/Major', (sevs.get('critical')||0) + (sevs.get('major')||0), 'highest impact FAILs'],
-    ['Minor/Advisory', (sevs.get('minor')||0) + (sevs.get('advisory')||0), 'lower impact FAILs'],
-  ];
-  els.stats.innerHTML = cards.map(([label,value,hint]) => `
-    <div class="stat"><div class="label">${esc(label)}</div><div class="value">${value}</div><div class="hint">${esc(hint)}</div></div>
-  `).join('');
+// One bucket per finding: the severity of a FAIL, else its verdict.
+function bucket(f) {
+  if (f.verdict === 'FAIL') return f.severity || 'minor';
+  return f.verdict === 'MANUAL_CHECK' ? 'manual' : 'alert';
+}
+const BUCKET_ORDER = ['critical', 'major', 'minor', 'advisory', 'manual', 'alert'];
+const BUCKET_LABELS = { ...SEVERITY_LABELS, manual: 'Manual check', alert: 'Could not check' };
+
+function reviewOf(f) { return (state.reviews[f.id] || {}).status || 'draft'; }
+
+function locatorText(loc) {
+  if (!loc) return '';
+  if (loc.kind === 'pdf') return `${loc.document} · page ${loc.page}`;
+  if (loc.kind === 'xlsx') return `${loc.document} · [${loc.sheet}] ${loc.cell || ''}`;
+  if (loc.kind === 'pptx') return `${loc.document} · slide ${loc.slide}`;
+  if (loc.kind === 'package') return 'Package file list';
+  return loc.document || loc.kind || '';
 }
 
-function renderRuleSummary() {
-  const rows = state.data.rule_summaries || [];
-  els.ruleSummaryBody.innerHTML = rows.map(r => `
-    <tr>
-      <td><strong>${esc(r.rule_id)}</strong><div style="color:#5d676d;font-size:12px;white-space:normal">${esc(r.title||'')}</div></td>
-      <td>${r.checked}</td><td>${r.passed}</td><td>${r.failed}</td><td>${r.alerts}</td><td>${r.manual_checks}</td><td>${r.not_applicable}</td>
-    </tr>
-  `).join('');
+function roleText(role) {
+  return String(role || '').replace(/_/g, ' ');
 }
 
-function fillFilters() {
-  const findings = state.data.findings || [];
-  for (const v of [...new Set(findings.map(f=>f.verdict))].sort()) {
-    const o=document.createElement('option'); o.value=v; o.textContent=fmtVerdict(v); els.verdictFilter.appendChild(o);
-  }
-  for (const v of [...new Set(findings.map(f=>f.severity).filter(Boolean))].sort()) {
-    const o=document.createElement('option'); o.value=v; o.textContent=v; els.severityFilter.appendChild(o);
-  }
-  for (const v of [...new Set(findings.map(f=>f.rule_id))].sort()) {
-    const o=document.createElement('option'); o.value=v; o.textContent=v; els.ruleFilter.appendChild(o);
-  }
+// ---------------------------------------------------------------------------------------------
+
+function renderHeader() {
+  const m = state.data.manifest || {};
+  const when = m.generated_at ? new Date(m.generated_at).toLocaleString() : '';
+  const files = (m.files || []).length;
+  els.packageLine.textContent = `${m.package || 'Package'} · ${files} files read · run ${when}`;
 }
 
-function findingMatches(f) {
-  const q = els.searchInput.value.trim().toLowerCase();
-  if (els.verdictFilter.value && f.verdict !== els.verdictFilter.value) return false;
-  if (els.severityFilter.value && (f.severity || '') !== els.severityFilter.value) return false;
-  if (els.ruleFilter.value && f.rule_id !== els.ruleFilter.value) return false;
+function renderStrip() {
+  const counts = Object.fromEntries(BUCKET_ORDER.map(b => [b, 0]));
+  for (const f of state.data.findings) counts[bucket(f)] += 1;
+  const passed = (state.data.rule_summaries || []).reduce((a, r) => a + r.passed, 0);
+  const cells = BUCKET_ORDER.map(b => `
+    <button class="stat ${b} ${state.bucket === b ? 'on' : ''}" data-bucket="${b}">
+      <span class="num">${counts[b]}</span><span class="lbl">${BUCKET_LABELS[b]}</span>
+    </button>`).join('');
+  els.strip.innerHTML = cells + `
+    <div class="stat pass"><span class="num">${passed.toLocaleString()}</span><span class="lbl">Checks passed</span></div>`;
+  els.strip.querySelectorAll('button.stat').forEach(b => b.addEventListener('click', () => {
+    state.bucket = state.bucket === b.dataset.bucket ? '' : b.dataset.bucket;
+    renderStrip();
+    renderList();
+  }));
+}
+
+function renderFamilies() {
+  const counts = new Map();
+  for (const f of state.data.findings) counts.set(family(f), (counts.get(family(f)) || 0) + 1);
+  const order = ['crossdoc', 'schedule', 'estimate', 'workbook', 'package', 'extraction'];
+  const chips = [['', 'All', state.data.findings.length]].concat(
+    order.filter(k => counts.has(k)).map(k => [k, FAMILY_LABELS[k], counts.get(k)]));
+  els.families.innerHTML = chips.map(([k, label, n]) =>
+    `<button class="chip ${state.family === k ? 'on' : ''}" data-family="${k}">${esc(label)} <span>${n}</span></button>`).join('');
+  els.families.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => {
+    state.family = c.dataset.family;
+    renderFamilies();
+    renderList();
+  }));
+}
+
+function matches(f) {
+  if (state.family && family(f) !== state.family) return false;
+  if (state.bucket && bucket(f) !== state.bucket) return false;
+  if (els.reviewFilter.value && reviewOf(f) !== els.reviewFilter.value) return false;
+  const q = els.search.value.trim().toLowerCase();
   if (!q) return true;
-  const evText = (f.evidence||[]).map(r => {
+  const ev = (f.evidence || []).map(r => {
     const e = state.evidence.get(r.evidence_id);
-    return e ? [e.locator?.document,e.locator?.sheet,e.locator?.cell,e.text,e.locator?.page].join(' ') : '';
+    return e ? `${locatorText(e.locator)} ${e.text}` : '';
   }).join(' ');
-  const hay = [f.rule_id,f.verdict,f.severity,f.title,f.detail,f.suggested_action,evText].join(' ').toLowerCase();
-  return hay.includes(q);
+  return [f.rule_id, f.title, f.detail, f.suggested_action, ev].join(' ').toLowerCase().includes(q);
 }
 
-function renderFindings() {
-  state.filtered = (state.data.findings || []).filter(findingMatches);
-  els.resultCount.textContent = `${state.filtered.length} finding(s) shown`;
+function sortKey(f) {
+  return [BUCKET_ORDER.indexOf(bucket(f)), f.rule_id, f.id];
+}
+
+function compare(a, b) {
+  const ka = sortKey(a), kb = sortKey(b);
+  for (let i = 0; i < ka.length; i++) {
+    if (ka[i] < kb[i]) return -1;
+    if (ka[i] > kb[i]) return 1;
+  }
+  return 0;
+}
+
+function renderList() {
+  state.filtered = state.data.findings.filter(matches).sort(compare);
+  els.count.textContent = `${state.filtered.length} of ${state.data.findings.length} observations`;
   if (!state.filtered.length) {
-    els.findingsList.innerHTML = `<div class="empty-state">No findings match the current filters.</div>`;
+    els.list.innerHTML = '<p class="empty">No observations match these filters.</p>';
     renderDetail(null);
     return;
   }
   if (!state.filtered.some(f => f.id === state.selectedId)) state.selectedId = state.filtered[0].id;
-  els.findingsList.innerHTML = '';
-  for (const f of state.filtered) {
-    const node = els.tpl.content.firstElementChild.cloneNode(true);
-    node.dataset.id = f.id;
-    node.classList.toggle('active', f.id === state.selectedId);
-    node.querySelector('.pill.rule').textContent = f.rule_id;
-    const v = node.querySelector('.pill.verdict'); v.textContent = fmtVerdict(f.verdict); v.classList.add(f.verdict);
-    const s = node.querySelector('.pill.severity'); s.textContent = f.severity || ''; s.classList.add(sevClass(f.severity));
-    node.querySelector('.finding-title').textContent = f.title;
-    node.querySelector('.finding-detail').textContent = shortText(f.detail || f.suggested_action || '', 180);
-    const firstEv = (f.evidence||[]).map(r=>state.evidence.get(r.evidence_id)).find(Boolean);
-    node.querySelector('.finding-foot').textContent = firstEv ? `Evidence: ${locatorText(firstEv.locator)}` : 'No evidence ref';
-    node.addEventListener('click', () => { state.selectedId = f.id; renderFindings(); renderDetail(f); });
-    els.findingsList.appendChild(node);
-  }
-  renderDetail(state.filtered.find(f => f.id === state.selectedId) || null);
+  els.list.innerHTML = state.filtered.map(f => {
+    const b = bucket(f), rv = reviewOf(f);
+    const first = (f.evidence || []).map(r => state.evidence.get(r.evidence_id)).find(Boolean);
+    return `<button class="card ${f.id === state.selectedId ? 'active' : ''}" data-id="${f.id}">
+      <span class="sev ${b}" title="${esc(BUCKET_LABELS[b])}"></span>
+      <span class="card-body">
+        <span class="card-meta"><span class="rule">${esc(f.rule_id)}</span>
+          <span class="tag ${b}">${esc(BUCKET_LABELS[b])}</span>
+          ${rv !== 'draft' ? `<span class="rv ${rv}">${esc(REVIEW_LABELS[rv])}</span>` : ''}</span>
+        <span class="card-title">${esc(f.title)}</span>
+        ${first ? `<span class="card-loc">${esc(locatorText(first.locator))}</span>` : ''}
+      </span>
+    </button>`;
+  }).join('');
+  els.list.querySelectorAll('.card').forEach(c => c.addEventListener('click', () => select(c.dataset.id)));
+  renderDetail(state.filtered.find(f => f.id === state.selectedId));
 }
 
-function locatorText(loc) {
-  if (!loc) return '';
-  if (loc.kind === 'pdf') return `${loc.document} p.${loc.page}${loc.bbox ? ' [bbox]' : ''}`;
-  if (loc.kind === 'xlsx') return `${loc.document} [${loc.sheet}]!${loc.cell || ''}`;
-  if (loc.kind === 'pptx') return `${loc.document} slide ${loc.slide}`;
-  return loc.document || loc.kind || '';
+function select(id) {
+  state.selectedId = id;
+  els.list.querySelectorAll('.card').forEach(c => c.classList.toggle('active', c.dataset.id === id));
+  const card = els.list.querySelector(`.card[data-id="${id}"]`);
+  if (card) card.scrollIntoView({ block: 'nearest' });
+  renderDetail(state.filtered.find(f => f.id === id));
 }
 
 function renderDetail(f) {
-  if (!f) { els.detail.className = 'detail empty'; els.detail.textContent = 'Select a finding to inspect evidence.'; return; }
-  els.detail.className = 'detail';
-  const evidence = (f.evidence || []).map(ref => {
+  if (!f) { els.detail.innerHTML = '<p class="empty">Select an observation.</p>'; return; }
+  const b = bucket(f), rule = state.rules.get(f.rule_id) || {};
+  const review = state.reviews[f.id] || { status: 'draft', note: '' };
+  const evidence = (f.evidence || []).map((ref, i) => {
     const ev = state.evidence.get(ref.evidence_id);
-    if (!ev) return `<div class="evidence"><div class="role">${esc(ref.role)}</div><div class="loc">Missing evidence ${esc(ref.evidence_id)}</div></div>`;
-    return `<div class="evidence">
-      <div class="role">${esc(ref.role)} · ${esc(ref.evidence_id)}</div>
-      <div class="loc">${esc(locatorText(ev.locator))}</div>
-      <div class="text">${esc(ev.text || '')}</div>
-      <div class="method">method: ${esc(ev.method)} · confidence: ${esc(ev.confidence)}${ev.locator?.bbox ? ` · bbox: ${esc(JSON.stringify(ev.locator.bbox))}` : ''}</div>
+    if (!ev) return `<div class="ev missing">Evidence ${esc(ref.evidence_id)} is missing</div>`;
+    const canPreview = state.data.sources_available && ['pdf', 'xlsx', 'package'].includes(ev.locator.kind);
+    return `<div class="ev">
+      <div class="ev-head">
+        <span class="ev-role">${esc(roleText(ref.role))}</span>
+        <span class="ev-loc">${esc(locatorText(ev.locator))}</span>
+        ${canPreview ? `<button class="link" data-preview="${esc(ev.id)}" data-slot="slot-${i}">Show in source</button>` : ''}
+      </div>
+      <div class="ev-text">${esc(ev.text)}</div>
+      <div class="ev-method">${esc(ev.method)} · confidence ${esc(ev.confidence)}</div>
+      <div class="ev-preview" id="slot-${i}"></div>
     </div>`;
   }).join('');
   els.detail.innerHTML = `
-    <h3>${esc(f.title)}</h3>
-    <div class="meta">
-      <span class="pill rule">${esc(f.rule_id)}</span>
-      <span class="pill verdict ${esc(f.verdict)}">${esc(fmtVerdict(f.verdict))}</span>
-      ${f.severity ? `<span class="pill severity ${esc(sevClass(f.severity))}">${esc(f.severity)}</span>` : ''}
-      <span class="pill rule">${esc(f.status || 'draft')}</span>
-      <span class="pill rule">${f.machine_generated ? 'machine-generated' : 'manual'}</span>
+    <div class="d-meta">
+      <span class="rule">${esc(f.rule_id)}</span>
+      <span class="tag ${b}">${esc(BUCKET_LABELS[b])}</span>
+      <span class="muted">${esc(FAMILY_LABELS[family(f)] || '')}</span>
+      <span class="machine">Machine-generated · draft</span>
     </div>
-    <div class="block"><h4>Detail</h4><p>${esc(f.detail || '—')}</p></div>
-    <div class="block"><h4>Suggested Action</h4><p>${esc(f.suggested_action || '—')}</p></div>
-    <div class="block"><h4>Evidence</h4><div class="evidence-list">${evidence || '<p>—</p>'}</div></div>
-  `;
+    <h2>${esc(f.title)}</h2>
+    ${f.detail ? `<p class="d-detail">${esc(f.detail)}</p>` : ''}
+    ${rule.title ? `<div class="d-block"><h4>Rule</h4><p><strong>${esc(rule.title)}.</strong> ${esc(rule.interpretation || '')}
+      <span class="muted">Threshold source: ${esc(rule.source || '')}.</span></p></div>` : ''}
+    ${f.suggested_action ? `<div class="d-block"><h4>Suggested action</h4><p>${esc(f.suggested_action)}</p></div>` : ''}
+    <div class="d-block"><h4>Evidence (${(f.evidence || []).length})</h4>${evidence || '<p class="muted">None</p>'}</div>
+    <div class="d-block review">
+      <h4>Officer review</h4>
+      <div class="seg" role="radiogroup">
+        ${['accepted', 'rejected', 'needs_info', 'draft'].map(s =>
+          `<button class="seg-btn ${review.status === s ? 'on' : ''} ${s}" data-status="${s}">${esc(s === 'draft' ? 'Clear' : REVIEW_LABELS[s])}</button>`).join('')}
+      </div>
+      <textarea id="reviewNote" rows="2" placeholder="Note for the record (optional)">${esc(review.note || '')}</textarea>
+      <div class="review-foot"><span id="reviewMsg" class="muted"></span></div>
+    </div>`;
+  els.detail.querySelectorAll('[data-preview]').forEach(btn => btn.addEventListener('click', () => preview(btn)));
+  els.detail.querySelectorAll('.seg-btn').forEach(btn => btn.addEventListener('click', () => saveReview(f, btn.dataset.status)));
 }
 
-function renderManifest() {
+async function preview(btn) {
+  const slot = document.getElementById(btn.dataset.slot);
+  if (slot.dataset.loaded) { slot.innerHTML = ''; delete slot.dataset.loaded; btn.textContent = 'Show in source'; return; }
+  slot.dataset.loaded = '1';
+  btn.textContent = 'Hide source';
+  const ev = state.evidence.get(btn.dataset.preview);
+  const url = `/api/source?id=${encodeURIComponent(ev.id)}`;
+  if (ev.locator.kind === 'pdf') {
+    slot.innerHTML = `<div class="loading">Rendering page ${esc(ev.locator.page)}…</div>`;
+    const img = new Image();
+    img.alt = `${ev.locator.document} page ${ev.locator.page}`;
+    img.onload = () => { slot.innerHTML = ''; slot.appendChild(img); };
+    img.onerror = () => { slot.innerHTML = '<div class="muted">Could not render this page.</div>'; };
+    img.src = url;
+    return;
+  }
+  slot.innerHTML = '<div class="loading">Reading source…</div>';
+  try {
+    const res = await fetch(url, { cache: 'no-store' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'failed');
+    if (data.kind === 'package') {
+      slot.innerHTML = `<ul class="files">${data.files.map(n => `<li>${esc(n)}</li>`).join('')}</ul>`;
+      return;
+    }
+    const [frow, fcol] = data.focus;
+    slot.innerHTML = `<div class="sheet-name">[${esc(data.sheet)}] around ${esc(data.cell)}</div>
+      <div class="grid-wrap"><table class="grid"><thead><tr><th></th>${data.columns.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead>
+      <tbody>${data.rows.map(([r, vals]) => `<tr><th>${r}</th>${vals.map((v, i) =>
+        `<td class="${r === frow && i === fcol ? 'focus' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  } catch (err) {
+    slot.innerHTML = `<div class="muted">${esc(err.message)}</div>`;
+  }
+}
+
+async function saveReview(f, status) {
+  const note = document.getElementById('reviewNote').value;
+  const msg = document.getElementById('reviewMsg');
+  msg.textContent = 'Saving…';
+  try {
+    const res = await fetch('/api/review', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ finding_id: f.id, status, note }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'failed');
+    state.reviews[f.id] = { status: data.status, note: data.note };
+    renderList();
+    document.getElementById('reviewMsg').textContent = 'Saved to review.json';
+  } catch (err) {
+    msg.textContent = `Not saved: ${err.message}`;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+
+function renderRules() {
+  const summaries = new Map((state.data.rule_summaries || []).map(s => [s.rule_id, s]));
+  const rules = [...state.rules.values()];
+  els.rulesBody.innerHTML = rules.map(r => {
+    const s = summaries.get(r.id) || {};
+    return `<tr>
+      <td><strong>${esc(r.id)}</strong><div class="muted">${esc(FAMILY_LABELS[r.family] || r.family || '')}</div></td>
+      <td><strong>${esc(r.title)}</strong><div class="interp">${esc(r.interpretation || '')}</div></td>
+      <td>${esc(r.source)}</td>
+      <td class="n">${s.checked ?? '–'}</td><td class="n pass">${s.passed ?? '–'}</td>
+      <td class="n fail">${s.failed ?? '–'}</td><td class="n">${s.manual_checks ?? '–'}</td><td class="n">${s.alerts ?? '–'}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderPackage() {
   const m = state.data.manifest || {};
-  els.packageName.textContent = m.package || 'Package';
-  els.generatedAt.textContent = m.generated_at ? `Generated ${m.generated_at}` : '';
-  els.filesList.innerHTML = (m.files || []).map(f => `<div class="simple-item"><div class="k">${esc(f.name)}</div><div class="v">${esc(f.bytes)} bytes · sha256 ${esc((f.sha256||'').slice(0,16))}…</div></div>`).join('') || '<div class="simple-item">No files</div>';
-  const extraction = m.extraction || {};
-  els.extractionList.innerHTML = Object.keys(extraction).sort().map(k => {
-    const v = extraction[k]; const detail = Object.entries(v).map(([kk,vv])=>`${kk}: ${vv}`).join(' · ');
-    return `<div class="simple-item"><div class="k">${esc(k)}</div><div class="v">${esc(detail)}</div></div>`;
-  }).join('') || '<div class="simple-item">No extraction stats</div>';
+  els.filesList.innerHTML = (m.files || []).map(f =>
+    `<div class="item"><div class="k">${esc(f.name)}</div><div class="v">${(f.bytes / 1e6).toFixed(2)} MB · sha256 ${esc((f.sha256 || '').slice(0, 12))}…</div></div>`).join('')
+    || '<div class="item">None</div>';
+  const ex = m.extraction || {};
+  els.extractionList.innerHTML = Object.keys(ex).sort().map(k =>
+    `<div class="item"><div class="k">${esc(k)}</div><div class="v">${esc(Object.entries(ex[k]).map(([a, b]) => `${a.replace(/_/g, ' ')}: ${b}`).join(' · '))}</div></div>`).join('')
+    || '<div class="item">None</div>';
   const skipped = m.skipped_files || [];
-  els.skippedList.innerHTML = skipped.length ? skipped.map(s=>`<div class="simple-item"><div class="k">${esc(s)}</div><div class="v">Not handled by current pipeline</div></div>`).join('') : '<div class="simple-item">None</div>';
+  els.skippedList.innerHTML = skipped.length
+    ? skipped.map(s => `<div class="item"><div class="k">${esc(s)}</div><div class="v">No reader for this file type yet</div></div>`).join('')
+    : '<div class="item">None</div>';
+}
+
+// ---------------------------------------------------------------------------------------------
+
+function csvCell(v) {
+  const s = String(v ?? '');
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+function exportCsv() {
+  const head = ['id', 'rule', 'family', 'verdict', 'severity', 'title', 'detail', 'suggested_action',
+    'evidence', 'review_status', 'review_note', 'machine_generated'];
+  const rows = state.filtered.map(f => [
+    f.id, f.rule_id, FAMILY_LABELS[family(f)] || '', f.verdict, f.severity || '', f.title, f.detail,
+    f.suggested_action,
+    (f.evidence || []).map(r => {
+      const e = state.evidence.get(r.evidence_id);
+      return e ? `${roleText(r.role)}: ${locatorText(e.locator)} = ${e.text.slice(0, 80)}` : r.evidence_id;
+    }).join(' | '),
+    REVIEW_LABELS[reviewOf(f)], (state.reviews[f.id] || {}).note || '', 'yes',
+  ]);
+  const csv = [head, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' }));
+  a.download = 'observations.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
 }
 
 function bind() {
-  for (const el of [els.searchInput, els.verdictFilter, els.severityFilter, els.ruleFilter]) el.addEventListener('input', renderFindings);
-  els.resetBtn.addEventListener('click', () => {
-    els.searchInput.value = ''; els.verdictFilter.value = ''; els.severityFilter.value = ''; els.ruleFilter.value = ''; renderFindings();
+  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
+    document.querySelectorAll('.tabpanel').forEach(p => { p.hidden = p.id !== `tab-${t.dataset.tab}`; });
+  }));
+  els.search.addEventListener('input', renderList);
+  els.reviewFilter.addEventListener('change', renderList);
+  els.reset.addEventListener('click', () => {
+    els.search.value = ''; els.reviewFilter.value = ''; state.family = ''; state.bucket = '';
+    renderStrip(); renderFamilies(); renderList();
+  });
+  els.exportBtn.addEventListener('click', exportCsv);
+  els.list.addEventListener('keydown', e => {
+    if (!['ArrowDown', 'ArrowUp', 'j', 'k'].includes(e.key)) return;
+    e.preventDefault();
+    const i = state.filtered.findIndex(f => f.id === state.selectedId);
+    const next = state.filtered[Math.max(0, Math.min(state.filtered.length - 1, i + (['ArrowDown', 'j'].includes(e.key) ? 1 : -1)))];
+    if (next) select(next.id);
   });
 }
 
@@ -186,17 +357,15 @@ async function main() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Failed to load run');
     state.data = data;
-    buildEvidenceMap(data);
-    renderStats();
-    renderRuleSummary();
-    fillFilters();
-    renderManifest();
-    bind();
-    renderFindings();
+    for (const ev of data.evidence || []) state.evidence.set(ev.id, ev);
+    for (const r of (data.manifest && data.manifest.rules) || []) state.rules.set(r.id, r);
+    state.reviews = data.reviews || {};
+    renderHeader(); renderStrip(); renderFamilies(); renderRules(); renderPackage(); bind(); renderList();
   } catch (err) {
-    els.packageName.textContent = 'Could not load run';
-    els.detail.className = 'detail';
-    els.detail.innerHTML = `<h3>Load error</h3><p>${esc(err.message)}</p><p>Run <code>nhai-review serve --out out</code> in the output directory, or open this UI through that server.</p>`;
+    els.packageLine.textContent = 'Could not load run';
+    els.detail.innerHTML = `<h2>Load error</h2><p>${esc(err.message)}</p>
+      <p>Start the UI with <code>nhai-review serve --out out --package &lt;folder&gt;</code>.</p>`;
   }
 }
+
 main();

@@ -1,5 +1,6 @@
 import json
 import threading
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -93,6 +94,51 @@ def test_serve_api_and_static(tmp_path):
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/app.js", timeout=5) as resp:
             js = resp.read().decode("utf-8")
         assert "fetch('/api/run'" in js
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def test_source_preview_and_review(tmp_path):
+    import pymupdf
+
+    out = tmp_path / "out"
+    _write_out(out)
+    pkg = tmp_path / "pkg"
+    pkg.mkdir()
+    doc = pymupdf.open()
+    doc.new_page().insert_text((72, 72), "10+000")
+    doc.save(str(pkg / "demo.pdf"))
+    doc.close()
+
+    server = serve(out, host="127.0.0.1", port=0, package_dir=pkg)
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        with urllib.request.urlopen(f"{base}/api/source?id=ev-1", timeout=10) as resp:
+            assert resp.headers["Content-Type"] == "image/png"
+            assert resp.read()[:4] == b"\x89PNG"
+
+        def post(body: dict) -> int:
+            req = urllib.request.Request(
+                f"{base}/api/review",
+                data=json.dumps(body).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=5) as resp:
+                    return resp.status
+            except urllib.error.HTTPError as err:
+                return err.code
+
+        assert post({"finding_id": "fi-1", "status": "accepted", "note": "ok"}) == 200
+        assert post({"finding_id": "fi-1", "status": "bogus"}) == 400
+        assert post({"finding_id": "fi-404", "status": "accepted"}) == 404
+        saved = json.loads((out / "review.json").read_text(encoding="utf-8"))
+        assert saved == {"fi-1": {"note": "ok", "status": "accepted"}}
     finally:
         server.shutdown()
         server.server_close()

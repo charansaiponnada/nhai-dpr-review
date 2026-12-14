@@ -3,103 +3,81 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>NHAI DPR Review</title>
+    <title>NHAI DPR Review Assistant</title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <div class="bg"></div>
     <header class="topbar">
-      <div>
-        <p class="eyebrow">NHAI Innovation Hackathon 8.0 · Evidence-first review</p>
-        <h1>DPR Review Assistant</h1>
-        <p class="sub">Machine-generated observations, pending officer review. Every finding links to extracted evidence.</p>
+      <div class="brand">
+        <div class="mark" aria-hidden="true">DPR</div>
+        <div>
+          <h1>DPR Review Assistant</h1>
+          <p class="sub" id="packageLine">Loading run…</p>
+        </div>
       </div>
-      <div class="topbar-meta">
-        <div class="meta-pill" id="packageName">Loading...</div>
-        <div class="meta-pill muted" id="generatedAt"></div>
+      <div class="notice" role="note">
+        <strong>Machine-generated observations.</strong>
+        Every finding is a draft for officer review and links to its source evidence.
       </div>
     </header>
 
-    <main class="layout">
-      <section class="panel summary-panel">
-        <div class="panel-head">
-          <h2>Run Summary</h2>
-          <span class="badge" id="noticeBadge">Draft findings</span>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="observations" role="tab">Observations</button>
+      <button class="tab" data-tab="rules" role="tab">Rules &amp; coverage</button>
+      <button class="tab" data-tab="package" role="tab">Package</button>
+    </nav>
+
+    <main>
+      <section id="tab-observations" class="tabpanel">
+        <div class="strip" id="strip"></div>
+
+        <div class="toolbar">
+          <div class="families" id="families"></div>
+          <div class="toolbar-right">
+            <input id="searchInput" type="search" placeholder="Search title, chainage, sheet, page…" aria-label="Search" />
+            <select id="reviewFilter" aria-label="Review status">
+              <option value="">Any review status</option>
+              <option value="draft">Not reviewed</option>
+              <option value="accepted">Accepted</option>
+              <option value="rejected">Rejected</option>
+              <option value="needs_info">Needs info</option>
+            </select>
+            <button id="resetBtn" class="ghost">Reset</button>
+            <button id="exportBtn" class="primary">Export CSV</button>
+          </div>
         </div>
-        <div class="stats" id="stats"></div>
-        <div class="rule-table-wrap">
-          <table class="rule-table">
-            <thead><tr><th>Rule</th><th>Checked</th><th>Pass</th><th>Fail</th><th>Alert</th><th>Manual</th><th>NA</th></tr></thead>
-            <tbody id="ruleSummaryBody"></tbody>
+        <div class="result-count" id="resultCount"></div>
+
+        <div class="workspace">
+          <div class="list" id="findingsList" tabindex="0" aria-label="Findings"></div>
+          <article class="detail" id="detail"><p class="empty">Select an observation.</p></article>
+        </div>
+      </section>
+
+      <section id="tab-rules" class="tabpanel" hidden>
+        <p class="lede">
+          Every rule is deterministic: the same documents give the same observations. Thresholds come
+          from the project's own documents (<em>project</em>) or a reviewed rule pack (<em>expert</em>),
+          never from memory. Passes are counted so you can see what was checked and found consistent.
+        </p>
+        <div class="table-wrap">
+          <table class="rules">
+            <thead>
+              <tr><th>Rule</th><th>What it checks</th><th>Source</th><th class="n">Checked</th><th class="n">Pass</th><th class="n">Fail</th><th class="n">Manual</th><th class="n">Alert</th></tr>
+            </thead>
+            <tbody id="rulesBody"></tbody>
           </table>
         </div>
       </section>
 
-      <section class="panel controls-panel">
-        <div class="controls">
-          <label class="search">
-            <span>Search</span>
-            <input id="searchInput" type="search" placeholder="rule, title, detail, document, sheet..." />
-          </label>
-          <label>
-            <span>Verdict</span>
-            <select id="verdictFilter"><option value="">All</option></select>
-          </label>
-          <label>
-            <span>Severity</span>
-            <select id="severityFilter"><option value="">All</option></select>
-          </label>
-          <label>
-            <span>Rule</span>
-            <select id="ruleFilter"><option value="">All</option></select>
-          </label>
-          <button id="resetBtn" class="ghost">Reset</button>
-        </div>
-        <div class="result-count" id="resultCount"></div>
-      </section>
-
-      <section class="workspace">
-        <section class="panel findings-panel">
-          <div class="panel-head"><h2>Findings</h2></div>
-          <div id="findingsList" class="findings-list"></div>
-        </section>
-        <aside class="panel detail-panel">
-          <div class="panel-head"><h2>Finding Detail</h2></div>
-          <div id="detail" class="detail empty">Select a finding to inspect evidence.</div>
-        </aside>
-      </section>
-
-      <section class="panel manifest-panel">
-        <div class="panel-head"><h2>Package & Extraction</h2></div>
-        <div class="manifest-grid">
-          <div>
-            <h3>Files</h3>
-            <div id="filesList" class="simple-list"></div>
-          </div>
-          <div>
-            <h3>Extraction</h3>
-            <div id="extractionList" class="simple-list"></div>
-          </div>
-          <div>
-            <h3>Skipped / Not handled</h3>
-            <div id="skippedList" class="simple-list"></div>
-          </div>
+      <section id="tab-package" class="tabpanel" hidden>
+        <div class="pkg-grid">
+          <div><h3>Files read</h3><div id="filesList" class="simple-list"></div></div>
+          <div><h3>Extraction</h3><div id="extractionList" class="simple-list"></div></div>
+          <div><h3>Not read yet</h3><div id="skippedList" class="simple-list"></div></div>
         </div>
       </section>
     </main>
-
-    <template id="findingCardTpl">
-      <button class="finding-card">
-        <div class="finding-top">
-          <span class="pill rule"></span>
-          <span class="pill verdict"></span>
-          <span class="pill severity"></span>
-        </div>
-        <div class="finding-title"></div>
-        <div class="finding-detail"></div>
-        <div class="finding-foot"></div>
-      </button>
-    </template>
 
     <script src="/app.js"></script>
   </body>
