@@ -165,6 +165,7 @@ function renderList() {
 
 function select(id) {
   state.selectedId = id;
+  history.replaceState(null, '', `#${id}`);
   els.list.querySelectorAll('.card').forEach(c => c.classList.toggle('active', c.dataset.id === id));
   const card = els.list.querySelector(`.card[data-id="${id}"]`);
   if (card) card.scrollIntoView({ block: 'nearest' });
@@ -283,7 +284,7 @@ function renderRules() {
       <td><strong>${esc(r.title)}</strong><div class="interp">${esc(r.interpretation || '')}</div></td>
       <td>${esc(r.source)}</td>
       <td class="n">${s.checked ?? '–'}</td><td class="n pass">${s.passed ?? '–'}</td>
-      <td class="n fail">${s.failed ?? '–'}</td><td class="n">${s.manual_checks ?? '–'}</td><td class="n">${s.alerts ?? '–'}</td>
+      <td class="n ${s.failed ? 'fail' : ''}">${s.failed ?? '–'}</td><td class="n">${s.manual_checks ?? '–'}</td><td class="n">${s.alerts ?? '–'}</td>
     </tr>`;
   }).join('');
 }
@@ -330,11 +331,24 @@ function exportCsv() {
   URL.revokeObjectURL(a.href);
 }
 
+function showTab(name) {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.dataset.tab === name));
+  document.querySelectorAll('.tabpanel').forEach(p => { p.hidden = p.id !== `tab-${name}`; });
+}
+
+// Deep links: #rules, #package, #<finding id>, #<finding id>:source[:n] (opens evidence n's preview).
+function openFromHash() {
+  const [target, action, n] = decodeURIComponent(location.hash.slice(1)).split(':');
+  if (target === 'rules' || target === 'package') { showTab(target); return; }
+  if (!state.filtered.some(f => f.id === target)) return;
+  select(target);
+  window.scrollTo(0, 0);
+  const btn = els.detail.querySelector(`[data-slot="slot-${Number(n) || 0}"]`);
+  if (action === 'source' && btn) preview(btn);
+}
+
 function bind() {
-  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
-    document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
-    document.querySelectorAll('.tabpanel').forEach(p => { p.hidden = p.id !== `tab-${t.dataset.tab}`; });
-  }));
+  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => showTab(t.dataset.tab)));
   els.search.addEventListener('input', renderList);
   els.reviewFilter.addEventListener('change', renderList);
   els.reset.addEventListener('click', () => {
@@ -360,7 +374,7 @@ async function main() {
     for (const ev of data.evidence || []) state.evidence.set(ev.id, ev);
     for (const r of (data.manifest && data.manifest.rules) || []) state.rules.set(r.id, r);
     state.reviews = data.reviews || {};
-    renderHeader(); renderStrip(); renderFamilies(); renderRules(); renderPackage(); bind(); renderList();
+    renderHeader(); renderStrip(); renderFamilies(); renderRules(); renderPackage(); bind(); renderList(); openFromHash();
   } catch (err) {
     els.packageLine.textContent = 'Could not load run';
     els.detail.innerHTML = `<h2>Load error</h2><p>${esc(err.message)}</p>

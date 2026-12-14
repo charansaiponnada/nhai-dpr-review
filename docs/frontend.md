@@ -29,6 +29,9 @@ Open `http://127.0.0.1:8787`.
 - **Rules & coverage**: every rule, what it checked, and how many items passed.
 - **Package**: files, hashes, extraction stats and skipped files.
 
+- **Links**: `#<finding id>` selects a finding, `#<finding id>:source[:n]` also opens evidence
+  `n`'s preview, `#rules` and `#package` open those tabs.
+
 ## API
 
 - `GET /api/run`: findings, evidence, manifest, report and saved reviews.
