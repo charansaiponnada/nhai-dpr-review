@@ -89,9 +89,32 @@ git-ignored `out/` folder and are not reproduced here, because the sample must n
 On that package X-05 matched every TCS Schedule range to the Schedule B TCS listing, and choosing
 design over existing chainage columns removed a false SCH-02 length mismatch.
 
-Accuracy caveat: current metrics are rule-run counts, not validated ground-truth precision/recall against
-officer-reviewed labels. Before submission, run full suite on clean environment and perform manual spot
-verification on sampled findings.
+### Precision method
+
+```bash
+nhai-review sample --out out --per-rule 10   # writes out/accuracy_sample.csv
+# reviewer checks each row against the cited page or cell, labels tp / fp / unclear
+nhai-review score out/accuracy_sample.csv    # precision = tp / (tp + fp), per rule
+```
+
+The sample is stratified by rule and verdict and evenly spaced by finding id. The same
+findings always give the same sample. The CSV contains project text and stays in `out/`.
+
+First result: the SCH-02 alerts on Schedule B. Most come from tables with several length columns
+(per side and total), where the normalizer marks the length as ambiguous rather than risk a false
+FAIL. Re-checking each alert against its own cited values found three groups. In the largest,
+To minus From equals the picked length exactly. In the second, the picked column is a both-sides
+total (exactly twice the span), so a FAIL there would have been false. The third, a small group,
+has cells that really are unreadable. No alert hid a real length error. The guard prevented false
+FAILs, but its alerts were noisy.
+
+Fix: when a table has several length columns, SCH-02 now passes a row if any one of them equals
+the span. Otherwise it raises an ALERT listing every column's value, and never a FAIL. On the
+sample, SCH-02 alerts fell from 466 to 17 (11 unreadable cells, 6 rows where no column matches)
+with no new FAILs. The 6 non-matching rows are left for officer review.
+
+Recall is measured on synthetic packages with seeded errors (`tests/`), not on the sample, which
+has no ground-truth labels.
 
 ## 4. Limitations
 

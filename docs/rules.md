@@ -1,24 +1,25 @@
 # Rule catalog
 
 Status: **done** means implemented with tests; **planned** means designed, not built.
-Tier: MVP is the target for the 7 Dec submission; stretch is cut first if time runs short
+Tier: MVP is the target for the 14 Dec submission; stretch is cut first if time runs short
 (cut order: STD rules, XLS-04, X-01).
 
 | ID | Check | Tier | Status |
 |---|---|---|---|
 | SCH-01 | Chainage ranges contiguous: no gaps, overlaps or reversed ranges | MVP | done (TCS + Schedule B range tables) |
-| SCH-02 | Length equals To minus From (escalates above 10 m) | MVP | done (TCS + Schedule B range tables) |
+| SCH-02 | Length equals To minus From (escalates above 10 m) | MVP | done (TCS + Schedule B range tables; with several length columns, passes if any matches, else ALERT) |
 | XLS-01 | Error values, severity ranked by lineage to RECAP | MVP | done |
 | XLS-02 | Visible sheets that read hidden sheets | MVP | done |
 | XLS-03 | Every sheet carries the master project title | MVP | done |
 | XLS-04 | Sub-estimate numbers unique and consistent with RECAP | MVP | planned |
 | XLS-05 | Formula pattern breaks (hard-coded value in a formula column) | stretch | planned |
 | XLS-06 | Cached vs recomputed values | stretch | planned |
-| BOQ-01 | Quantity x rate = amount; Rs to Cr conversion | MVP | planned |
-| BOQ-02 | Abstract totals tie to RECAP | MVP | planned |
+| BOQ-01 | Quantity x rate = amount in every abstract item | MVP | done (visible abstract sheets; column-numbering rows skipped) |
+| BOQ-02 | Abstract totals add up; RECAP lines link to a total row, hold its value and convert Rs to Cr; RECAP total adds up | MVP | done (typed-in RECAP amounts are MANUAL_CHECK) |
 | BOQ-03 | Duplicate items; priced zero-quantity items | stretch | planned |
-| X-01 | Project length across KMZ, curve report end station, schedules, DPR, deck | MVP | planned |
-| X-02 | Structure lists agree: Schedule B, estimate Culvert and Bridge sheets | MVP | planned |
+| X-01 | Project length: declared design extent, stated lengths (at their precision, design vs existing kept apart), TCS Schedule start and end | MVP | done (PDF text and TCS Schedule; KMZ, curve report, deck planned) |
+| X-02 | Structure numbers per type: Schedule B summary vs estimate structure rows | MVP | done |
+| X-03 | Structure locations: every estimate structure in a Schedule B table at the same design chainage and type, and back | MVP | done (table type read from its heading) |
 | X-05 | TCS type per chainage range across Schedule B, TCS Schedule, workbook | MVP | done (TCS Schedule vs Schedule B TCS listing; workbook planned) |
 | X-04 | Design traffic: Traffic Survey, Pavement Design, DPR | stretch | planned |
 | X-06 | Pavement type across TCS, estimate items, Pavement report, DPR | stretch | planned |
@@ -29,9 +30,9 @@ Tier: MVP is the target for the 7 Dec submission; stretch is cut first if time r
 | GEO-K | KMZ chainage labels sit at a consistent offset from the alignment | stretch | planned |
 | GEO-W | Curve widening against the declared table | stretch | planned |
 | SCH-03 | TCS widths vs declared carriageway widths in Schedule B | stretch | planned |
-| PKG-01 | Expected document types present | MVP | planned |
+| PKG-01 | Expected document types present | MVP | done (file and folder names) |
 | PKG-02 | Revision and date labels across files (ALERT only) | stretch | planned |
-| PKG-03 | Duplicate pages and annexures by text hash | MVP | planned |
+| PKG-03 | Duplicate pages and annexures by text hash | MVP | done (consecutive runs reported once) |
 | STD-01, 02, 05 | Normalize IRC citations; same code with different editions; missing edition | MVP | planned |
 | STD-03, 04 | Manual vs configuration; cited in DPR but absent in Schedule D (MANUAL_CHECK) | stretch | planned |
 | PDF-01 | Bookmark and link target contains the heading | stretch | planned |

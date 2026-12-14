@@ -31,6 +31,8 @@ dist/
 
 # local
 .commandcode/
+.claude/
+review.json
 .env
 .idea/
 .vscode/

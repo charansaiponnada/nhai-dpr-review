@@ -1,7 +1,7 @@
 # NHAI DPR Review Assistant
 
 Evidence-first, rule-led review of Detailed Project Reports (DPRs) for National Highway projects.
-Built for the NHAI Innovation Hackathon 8.0 (final submission 7 Dec 2026, 11:00).
+Built for the NHAI Innovation Hackathon 8.0 (final submission 14 Dec 2026, 11:00).
 
 The tool reads a DPR package, turns schedules, estimates and curve data into structured entities
 that keep their source location, runs deterministic validators across them, and writes
@@ -28,11 +28,15 @@ planned for narrative extraction and wording only; it never decides whether some
 | Schedule B chainage-range tables (From/To/Length) normalized into SCHEDULE_RANGE and checked by SCH-01/SCH-02 | done; conservative on ambiguous length columns (ALERT, not false FAIL) |
 | Cross-document rule X-05: TCS type per range, TCS Schedule vs Schedule B | done, tested; design and existing chainage never mixed |
 | Workbook model, cell-level lineage, rules XLS-01, XLS-02, XLS-03 | done, tested on synthetic workbooks |
+| Cross-document rules X-01 (project length), X-02 (structure numbers), X-03 (structure locations and types) | done, tested on a synthetic package |
+| Cost-estimate rules BOQ-01 (qty x rate), BOQ-02 (abstract and RECAP tie-outs) | done, tested on a synthetic workbook |
+| Package rules PKG-01 (expected documents), PKG-03 (duplicate pages) | done, tested |
+| Accuracy tooling: `nhai-review sample` / `score` (per-rule precision from labelled findings) | done, tested |
 | CLI, `report.md`, `findings.json`, run manifest | done, tested |
 | Local review UI (`nhai-review serve`) | done, stdlib local server + static frontend |
 | Postgres store, API, review workflow persistence | schema written (`db/schema.sql`, syntax-checked only); not built |
 | Scheduler (process pool, resumable tasks) | not built |
-| Schedule B non-range tables, cost-estimate BOQ rules, curve-report rules, KMZ/PostGIS, deck | not built |
+| Curve-report rules, KMZ/PostGIS, deck tables | not built |
 | Local LLM harness, OCR/vision fallback, annotated exports | not built |
 
 **Real sample package has been run locally** (outputs git-ignored under `out/`). Before submission,

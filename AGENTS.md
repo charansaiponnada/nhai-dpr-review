@@ -5,7 +5,7 @@ Instructions for coding agents (and humans) working in this repository.
 ## What this is
 
 An evidence-first, rule-led review assistant for NHAI Detailed Project Reports. Read `README.md`
-for status and `docs/design.md` for the architecture. The submission deadline is 7 Dec 2026 11:00.
+for status and `docs/design.md` for the architecture. The submission deadline is 14 Dec 2026 11:00.
 
 ## Non-negotiable rules
 
@@ -85,9 +85,8 @@ Severity applies to FAIL only. Escalate severity from lineage or magnitude where
 
 ## Known gaps (do not assume these exist)
 
-Scheduler and process pool, Postgres store, API, review UI, Schedule B parsing, cost-estimate
-BOQ rules, curve-report rules (GEO-H, GEO-V), KMZ loading with PostGIS, deck tables, LLM harness,
-OCR or vision fallback, annotated PDF export. The code has not been run on the real sample.
+Scheduler and process pool, Postgres store, API, curve-report rules (GEO-H, GEO-V), KMZ loading
+with PostGIS, deck tables, LLM harness, OCR or vision fallback, annotated PDF export.
 
 ## Platform notes
 

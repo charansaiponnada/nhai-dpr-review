@@ -49,8 +49,23 @@ inside a RECAP or reaching a RECAP error = critical; reaching a RECAP total with
 ## Data model
 
 See `src/nhai_review/models.py` and `db/schema.sql`. Evidence locators: pdf {page, bbox},
-xlsx {sheet, cell}, pptx {slide}, kmz {placemark}. Boxes are unrotated page coordinates; apply
-the page rotation at render time.
+xlsx {sheet, cell}, pptx {slide}, kmz {placemark}, package {file name, with the package file
+list as text}. Boxes are unrotated page coordinates; apply the page rotation at render time.
+
+Entities by source:
+
+| Entity | Built by | From |
+|---|---|---|
+| `TCS_RANGE`, `SCHEDULE_RANGE` | `normalize/schedule.py`, `schedule_b.py` | From/To/Length tables |
+| `STRUCTURE` | `normalize/schedule_b.py`, `estimate.py` | Schedule B tables with one chainage column (type from a type column or the table heading); estimate sheets with a chainage and a structure-type column (visible sheets only) |
+| `BOQ_ITEM` | `normalize/estimate.py` | Abstract rows with numeric Quantity, Rate, Amount |
+| `SUBESTIMATE` | `normalize/estimate.py` | `abstract_total` (a 'Total' row), `recap_line` (with the single cell its formula reads), `recap_total` |
+| `PARAM` | `normalize/text.py`, `schedule_b.py` | `project_extent`, `project_length` (tagged design / existing / unlabelled), `page_hash`, `package_file`, `structure_count` (Schedule B summary) |
+
+Workbook cell values are kept only for sheets up to 50,000 cells (abstracts, RECAP, structure
+lists); the large measurement sheets keep formulas and errors only. PDF text is read from
+reports and schedules; drawing sets (plan and profile, drawings) are skipped for text because
+their text is CAD labels.
 
 ## Facts about the sample that shaped the design (shapes only, no data)
 
