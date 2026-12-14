@@ -188,6 +188,20 @@ The hackathon's sample DPR must not be shared or published. Do not commit it, an
 its rows, pages or figures into tests, docs or issues. `.gitignore` blocks PDFs, spreadsheets,
 decks and KMZ files. Tests and the demo build their inputs in code.
 
+### Dataset
+
+The sample DPR package is issued by NHAI only to registered participants of the NHAI Innovation
+Hackathon. This repo does not include it or redistribute it. If you are a participant, download it
+from the hackathon portal, then point the tool at your copy:
+
+```bash
+nhai-review run "path/to/your/package" --out out/run
+nhai-review serve --out out/run --package "path/to/your/package"
+```
+
+Everyone else can try the tool on the synthetic package (`python scripts/make_demo_package.py`),
+or on any DPR they are allowed to use. More on NHAI at [nhai.gov.in](https://nhai.gov.in).
+
 ## Repository layout
 
 ```
