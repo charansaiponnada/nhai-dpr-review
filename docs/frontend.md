@@ -38,7 +38,13 @@ local model, which is not configured; a model may extract or word text and never
 **Rules** lists every rule with what it checked and how many items passed. **Package** shows files,
 hashes, extraction stats and skipped files.
 
-- **Keys**: `j`/`k` or arrows move, `a` accept, `r` reject, `i` needs info.
+- **Themes**: light, dark or system (follows the OS), chosen in the header and kept in
+  `localStorage`. Colours are CSS variables per `[data-theme]` in `styles.css`.
+- **Feedback**: each decision shows a toast with Undo; clearing a recorded decision asks first.
+- **Small screens**: under 960 px the files and suggestions panes become drawers; the sidebar can
+  also be collapsed on desktop.
+- **Keys**: `j`/`k` or arrows move, `a` accept, `r` reject, `i` needs info, `/` search,
+  `Ctrl K` (or `⌘ K`) opens a palette over files and observations.
 - **Links**: `#<file name>` opens a file and its observations, `#<finding id>` opens a finding with its source, `#<finding id>:<evidence id>` jumps
   to one piece of evidence, `#rules` and `#package` open those views. `?engines` opens the engine
   menu on load (used for screenshots).
@@ -68,5 +74,6 @@ All file endpoints need `--package` and open sources read-only.
 - `src/nhai_review/webui/server.py` — stdlib ThreadingHTTPServer, the API above and static files.
 - `src/nhai_review/webui/static/index.html` — layout.
 - `src/nhai_review/webui/static/app.js` — data loading, filters, detail rendering.
-- `src/nhai_review/webui/static/styles.css` — styling/print layout.
+- `src/nhai_review/webui/static/styles.css` — theme tokens, layout and responsive rules.
+- `src/nhai_review/webui/static/icon.svg` — app icon, also the favicon.
 - `tests/test_webui.py` — API, static, source preview and review tests.

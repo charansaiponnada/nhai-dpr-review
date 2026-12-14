@@ -1,3 +1,5 @@
+<img src="docs/images/icon.svg" alt="" width="72" align="right">
+
 # NHAI DPR Review Assistant
 
 **Check a highway Detailed Project Report the way an auditor would: every number traced to the
@@ -107,6 +109,11 @@ The review workspace has three panes, like a LaTeX editor next to its PDF:
 - **Suggestions.** What the rule found, evidence chips that jump to the source, a suggested
   change, the rule's reasoning, and Accept / Reject / Needs info with a note (`j`/`k` to move,
   `a` accept, `r` reject).
+
+Light, dark or system theme from the header. `Ctrl K` opens a command palette over every file and
+observation, and each decision shows a toast with Undo.
+
+![The same workspace in the dark theme](docs/images/review-dark.png)
 
 | Workbook evidence, outlined in place | Engine menu: rules decide, a local model may only assist |
 |---|---|
