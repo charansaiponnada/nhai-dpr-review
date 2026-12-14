@@ -1,8 +1,7 @@
 # Rule catalog
 
 Status: **done** means implemented with tests; **planned** means designed, not built.
-Tier: MVP is the target for the 14 Dec submission; stretch is cut first if time runs short
-(cut order: STD rules, XLS-04, X-01).
+Tier: MVP rules come first; stretch rules follow (lowest priority: STD rules, XLS-04, X-01).
 
 | ID | Check | Tier | Status |
 |---|---|---|---|

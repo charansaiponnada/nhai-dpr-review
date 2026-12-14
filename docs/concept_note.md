@@ -36,7 +36,7 @@ severity; AI/ML components assist with extraction, matching, and wording only.
 - **Rules**: YAML rule packs + Python check functions; deterministic execution.
 - **Storage**: in-memory store with grounding gate; target Postgres + PostGIS schema in `db/schema.sql`.
 - **Frontend**: local stdlib HTTP server + static HTML/CSS/JS (no external CDN/runtime dependency).
-- **Quality**: pytest, ruff, synthetic fixtures; no sample data committed.
+- **Quality**: pytest, ruff, synthetic fixtures; no real project data committed.
 
 ## Intended application
 

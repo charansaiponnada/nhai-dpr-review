@@ -20,12 +20,12 @@ Postgres store, API and UI are not built.
 |---|---|
 | Rules decide, models assist | LLM audits miss many inserted inconsistencies and degrade with input size; fixed orchestration beat model-driven multi-agent in a comparable study. Deterministic checks are explainable and testable |
 | No LangChain, ADK or A2A | The workflow is a fixed pipeline; a small custom harness keeps context short and auditable |
-| PyMuPDF native extraction first | Sample PDFs have live text and vector drawings; OCR is a fallback behind an interface |
+| PyMuPDF native extraction first | Real DPR PDFs have live text and vector drawings; OCR is a fallback behind an interface |
 | Table gate before trust | Dropped rows and misaligned columns are caught by serial-number, type and column checks; failing tables escalate instead of feeding rules |
 | Header labels by box overlap | Merged header cells make grid columns unreliable; overlap of cell boxes is robust, with a positional fallback |
 | Workbook as dependency graph | Estimates are calculation engines; severity should follow what an error feeds, not which sheet it sits in |
 | Postgres + PostGIS | Relational, spatial (alignment, chainage to coordinates) and JSONB evidence in one store |
-| Local-only | The sample data may not be shared |
+| Local-only | DPR packages are confidential and must not leave the machine |
 | Verdict separate from severity | ALERT and MANUAL_CHECK say "could not check" or "needs judgement" without pretending to be a pass or a failure |
 
 ## Table collapse (extract/tables.py)
@@ -67,7 +67,7 @@ lists); the large measurement sheets keep formulas and errors only. PDF text is 
 reports and schedules; drawing sets (plan and profile, drawings) are skipped for text because
 their text is CAD labels.
 
-## Facts about the sample that shaped the design (shapes only, no data)
+## Facts about real packages that shaped the design (shapes only, no data)
 
 - Coordinates are UTM 43N (confirmed: all curve-report element start points coincide with KMZ
   line vertices).

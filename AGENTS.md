@@ -5,11 +5,11 @@ Instructions for coding agents (and humans) working in this repository.
 ## What this is
 
 An evidence-first, rule-led review assistant for NHAI Detailed Project Reports. Read `README.md`
-for status and `docs/design.md` for the architecture. The submission deadline is 14 Dec 2026 11:00.
+for status and `docs/design.md` for the architecture.
 
 ## Non-negotiable rules
 
-1. **Never commit sample data.** The sample package must not be shared or published. Do not add
+1. **Never commit real project data.** Real DPR packages are confidential. Do not add
    PDFs, spreadsheets, decks or KMZ files, and do not paste real rows, page text or project
    figures into tests, docs, fixtures or commit messages. Build synthetic inputs in code
    (`tests/helpers.py`). `.gitignore` blocks data files; do not weaken it.

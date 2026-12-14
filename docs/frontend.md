@@ -67,7 +67,7 @@ All file endpoints need `--package` and open sources read-only.
 - Local-only: static files and JSON are served from localhost; no CDN, no telemetry, no external APIs.
 - Evidence-first: UI renders only what is present in output artifacts; it does not infer missing evidence.
 - Officer-in-the-loop: findings are displayed as draft/machine-generated observations.
-- No sample data in repo: real run outputs remain in git-ignored `out/`.
+- No real project data in repo: real run outputs remain in git-ignored `out/`.
 
 ## Files
 

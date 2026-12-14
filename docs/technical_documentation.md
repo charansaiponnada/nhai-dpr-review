@@ -82,10 +82,10 @@ ruff format --check src tests
 nhai-review rules --test
 ```
 
-### Real sample run (local, not committed)
+### Run on a real package (local, not committed)
 
-The pipeline has been run end to end on the hackathon sample package. Outputs stay under the
-git-ignored `out/` folder and are not reproduced here, because the sample must not be published.
+The pipeline has been run end to end on a real DPR package. Outputs stay under the git-ignored
+`out/` folder and are not reproduced here, because the package is confidential.
 On that package X-05 matched every TCS Schedule range to the Schedule B TCS listing, and choosing
 design over existing chainage columns removed a false SCH-02 length mismatch.
 
@@ -109,12 +109,12 @@ has cells that really are unreadable. No alert hid a real length error. The guar
 FAILs, but its alerts were noisy.
 
 Fix: when a table has several length columns, SCH-02 now passes a row if any one of them equals
-the span. Otherwise it raises an ALERT listing every column's value, and never a FAIL. On the
-sample, SCH-02 alerts fell from 466 to 17 (11 unreadable cells, 6 rows where no column matches)
+the span. Otherwise it raises an ALERT listing every column's value, and never a FAIL. On that
+package, SCH-02 alerts fell from 466 to 17 (11 unreadable cells, 6 rows where no column matches)
 with no new FAILs. The 6 non-matching rows are left for officer review.
 
-Recall is measured on synthetic packages with seeded errors (`tests/`), not on the sample, which
-has no ground-truth labels.
+Recall is measured on synthetic packages with seeded errors (`tests/`), not on real packages, which
+have no ground-truth labels.
 
 ## 4. Limitations
 
@@ -125,7 +125,7 @@ has no ground-truth labels.
 - Router/OCR/vision/LLM assist not wired.
 - pytest 9.2 fails with an internal `NodeId` error on Python 3.10.0, so dev dependencies pin
   `pytest<9`. The full suite passes in a clean virtual environment.
-- Real sample outputs may include sensitive project information and are git-ignored; do not commit.
+- Outputs from real packages may include sensitive project information and are git-ignored; do not commit.
 
 ## 5. Potential for further development
 
