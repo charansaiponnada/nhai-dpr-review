@@ -1,0 +1,30 @@
+id: BOQ-02
+family: estimate
+stage: 1
+title: Abstract and RECAP totals tie out
+interpretation: >
+  Each abstract total equals the sum of the items above it. Each RECAP line takes its amount
+  from a cell on a total row of its sub-estimate, holds the same value, and its crore figure
+  equals rupees divided by ten million. The RECAP total equals the sum of its lines. A RECAP
+  amount typed in without a formula is a manual check (it may be a lump provision).
+inputs: [SUBESTIMATE, BOQ_ITEM]
+check: boq.totals_tie
+params: {tolerance_rs: 1.0, material_rs: 1000}
+source: expert
+severity: major
+suggested_action: >
+  Fix the formula so the RECAP line reads the sub-estimate total, or recalculate the workbook
+  and confirm the totals.
+tests:
+  - name: typed-in RECAP amount is a manual check
+    entities:
+      - {type: SUBESTIMATE, props: {kind: recap_line, label: x, amount: 100, amount_cr: null, target: null, formula: false}}
+    expect: {MANUAL_CHECK: 1}
+  - name: RECAP line linked to a labelled total passes
+    entities:
+      - {type: SUBESTIMATE, props: {kind: recap_line, label: x, amount: 100, amount_cr: 0.00001, formula: true, target: {ref: 'A!B2', value: 100, row_labels: [Total Rs.], known: true}}}
+    expect: {PASS: 2, FAIL: 0}
+  - name: RECAP line linked to a non-total cell fails
+    entities:
+      - {type: SUBESTIMATE, props: {kind: recap_line, label: x, amount: 100, amount_cr: null, formula: true, target: {ref: 'A!B2', value: 100, row_labels: [Excavation], known: true}}}
+    expect: {FAIL: 1}

@@ -24,15 +24,18 @@ class PackTestResult:
 def _build_entities(store: MemoryStore, specs: List[dict]) -> None:
     for i, spec in enumerate(specs, start=1):
         evidence = {}
-        for role in ("from", "to", "length", "tcs"):
+        kind = spec.get("kind", "pdf")  # locator kind of the evidence: pdf | xlsx
+        for role in ("from", "to", "length", "tcs", "at"):
             if spec.get(role) is not None:
-                loc = Locator(kind="pdf", document="pack-test", page=1)
-                evidence[role] = store.add_evidence(loc, str(spec[role]), "pack-test").id
+                loc = Locator(kind=kind, document="pack-test", page=1)
+                key = "chainage" if role == "at" else role
+                evidence[key] = store.add_evidence(loc, str(spec[role]), "pack-test").id
+        at = parse_chainage(spec.get("at"))
         store.add_entity(
             EntityType(spec.get("type", "TCS_RANGE")),
             f"test-{i}",
-            chainage_from_m=parse_chainage(spec.get("from")),
-            chainage_to_m=parse_chainage(spec.get("to")),
+            chainage_from_m=at if at is not None else parse_chainage(spec.get("from")),
+            chainage_to_m=at if at is not None else parse_chainage(spec.get("to")),
             chainage_system=spec.get("system", "design"),
             props={
                 "sr": str(spec.get("sr", i)),
@@ -42,6 +45,9 @@ def _build_entities(store: MemoryStore, specs: List[dict]) -> None:
                 "length_text": None if spec.get("length") is None else str(spec["length"]),
                 "from_text": None if spec.get("from") is None else str(spec["from"]),
                 "to_text": None if spec.get("to") is None else str(spec["to"]),
+                "chainage_text": spec.get("at"),
+                "where": f"test-{i}",
+                **spec.get("props", {}),
             },
             evidence=evidence,
         )

@@ -1,0 +1,48 @@
+id: X-03
+family: crossdoc
+stage: 2
+title: Structure locations agree between Schedule B and the estimate
+interpretation: >
+  Each structure priced in the estimate must appear in a Schedule B structure table at the
+  same design chainage, and each scheduled structure must be priced. Structures are paired
+  nearest-first within a matching window; a pair further apart than the tolerance is reported
+  with the difference. Estimate sheets whose column says only "Chainage" are read as design
+  chainage because this pack says so (unlabelled_chainage_as); anything unmatched from such a
+  column is a manual check, not a FAIL. A Schedule B table with no type column takes the type
+  most of its rows match in the estimate (at least table_type_share of them), and pairs are then
+  made only between compatible types.
+inputs: [STRUCTURE]
+check: crossdoc.structure_locations_agree
+params: {tolerance_m: 0.5, match_window_m: 50, unlabelled_chainage_as: design, table_type_share: 0.67}
+source: expert
+severity: major
+suggested_action: >
+  Add the structure to Schedule B or remove it from the estimate, or correct the chainage so
+  both documents describe the same structure.
+tests:
+  - name: same chainage passes
+    entities:
+      - {type: STRUCTURE, kind: pdf, at: '10+000', props: {type: null, type_key: null}}
+      - {type: STRUCTURE, kind: xlsx, at: '10+000', props: {type: Box Culvert, type_key: boxculvert}}
+    expect: {PASS: 1, FAIL: 0}
+  - name: small chainage shift fails as minor
+    entities:
+      - {type: STRUCTURE, kind: pdf, at: '10+000', props: {type: null, type_key: null}}
+      - {type: STRUCTURE, kind: xlsx, at: '10+002', props: {type: Box Culvert, type_key: boxculvert}}
+    expect: {FAIL: 1}
+  - name: priced but not scheduled fails
+    entities:
+      - {type: STRUCTURE, kind: pdf, at: '10+000', props: {type: null, type_key: null}}
+      - {type: STRUCTURE, kind: xlsx, at: '10+000', props: {type: Box Culvert, type_key: boxculvert}}
+      - {type: STRUCTURE, kind: xlsx, at: '12+000', props: {type: Box Culvert, type_key: boxculvert}}
+    expect: {PASS: 1, FAIL: 1}
+  - name: unlabelled chainage never fails when unmatched
+    entities:
+      - {type: STRUCTURE, kind: pdf, at: '10+000', props: {type: null, type_key: null}}
+      - {type: STRUCTURE, kind: xlsx, at: '12+000', system: unlabelled, props: {type: VUP, type_key: vup}}
+    expect: {FAIL: 1, MANUAL_CHECK: 1}
+  - name: existing chainage is never matched
+    entities:
+      - {type: STRUCTURE, kind: pdf, at: '10+000', props: {type: null, type_key: null}}
+      - {type: STRUCTURE, kind: xlsx, at: '10+000', system: existing, props: {type: VUP, type_key: vup}}
+    expect: {ALERT: 1}

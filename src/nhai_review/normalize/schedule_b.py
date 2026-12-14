@@ -16,6 +16,7 @@ from ..extract.tables import CollapsedTable
 from ..models import Entity, EntityType, Locator
 from ..store import MemoryStore
 from ..values import parse_number
+from .estimate import type_key
 from .schedule import range_columns
 
 
@@ -80,12 +81,20 @@ def _pick_length_column(table: CollapsedTable) -> Tuple[Optional[int], Optional[
     )
 
 
+def _length_m(table: CollapsedTable, cells, col: int) -> Optional[float]:
+    value = parse_number(cells[col])
+    if value is not None and re.search(r"\bkm\b|\(km\)", table.labels[col], re.I):
+        value *= 1000.0
+    return value
+
+
 def schedule_b_ranges_from_table(
     table: CollapsedTable, store: MemoryStore, *, confidence: float = 1.0
 ) -> NormalizeResult:
     res = NormalizeResult(table_label=_table_label(table))
     c_from, c_to, system = range_columns(table)
     c_len, length_note, length_ambiguous = _pick_length_column(table)
+    len_cols = _candidate_columns(table, r"length")
     c_sr = table.find_col(r"^sr")
     c_tcs = table.find_col(r"\btcs\b")
     if c_from is None or c_to is None or c_len is None:
@@ -104,10 +113,13 @@ def schedule_b_ranges_from_table(
         }
         a = parse_chainage(cells[c_from])
         b = parse_chainage(cells[c_to])
-        length = parse_number(cells[c_len])
-        length_label = table.labels[c_len]
-        if length is not None and re.search(r"\bkm\b|\(km\)", length_label, re.I):
-            length = length * 1000.0
+        length = _length_m(table, cells, c_len)
+        # Every length column with its value, so SCH-02 can tell which one (if any) is the span.
+        candidates = (
+            [[table.labels[c], _length_m(table, cells, c)] for c in len_cols]
+            if length_ambiguous
+            else []
+        )
         if a is None and b is None and length is None:
             continue
         entity = store.add_entity(
@@ -131,8 +143,141 @@ def schedule_b_ranges_from_table(
                 "contiguous": False,
                 "length_column": table.labels[c_len],
                 "length_ambiguous": length_ambiguous,
+                "length_candidates": candidates,
             },
             evidence={k: v.id for k, v in ev.items() if v is not None},
         )
         res.entities.append(entity)
+    return res
+
+
+# Structure names as Schedule B headings write them; more specific names first.
+STRUCTURE_WORDS = [
+    (r"canal\s*syphon", "Canal Syphon"),
+    (r"light vehicle underpass|\blvup\b", "LVUP"),
+    (r"small vehicle underpass|\bsvup\b", "SVUP"),
+    (r"pedestrian underpass|\bpup\b", "PUP"),
+    (r"vehicle overpass|\bvop\b", "VOP"),
+    (r"vehicle underpass|\bvup\b", "VUP"),
+    (r"\bfob\b|foot over bridge", "FOB"),
+    (r"flyover", "Flyover"),
+    (r"box culvert", "Box Culvert"),
+    (r"pipe culvert", "Pipe Culvert"),
+    (r"minor bridge", "Minor Bridge"),
+    (r"major bridge", "Major Bridge"),
+    (r"\brob\b|road over bridge", "ROB"),
+    (r"\brub\b|road under bridge", "RUB"),
+    (r"culvert", "Culvert"),
+]
+
+
+def caption_type(caption: str) -> Optional[str]:
+    """The structure named closest to the end of a table's heading, or None."""
+    best = None  # (end position, -rank, name)
+    for rank, (pattern, name) in enumerate(STRUCTURE_WORDS):
+        for m in re.finditer(pattern, caption or "", re.I):
+            cand = (m.end(), -rank, name)
+            best = cand if best is None or cand > best else best
+    return best[2] if best else None
+
+
+def schedule_b_structures_from_table(
+    table: CollapsedTable, store: MemoryStore, *, confidence: float = 1.0
+) -> NormalizeResult:
+    """STRUCTURE per row of a table listing structures at a single chainage.
+
+    A structure table has one chainage column (no From/To) and a span, opening or structure
+    column; junction lists are excluded. The structure type comes from a type column when the
+    table has one, else from the structure named in the table's heading, else None.
+    """
+    res = NormalizeResult(table_label=_table_label(table))
+    c_from, c_to, _ = range_columns(table)
+    if c_from is not None and c_to is not None:
+        return res
+    if table.find_col(r"junction|crossroad|leads to") is not None:
+        return res
+    c_ch = table.find_col(r"chainage|location")
+    c_kind = table.find_col(r"span|opening|vent|culvert|structure|fob")
+    if c_ch is None or c_kind is None:
+        return res
+    ch_label = table.labels[c_ch]
+    system = "design" if re.search(r"design", ch_label, re.I) else "unlabelled"
+    if re.search(r"existing", ch_label, re.I):
+        system = "existing"
+    c_type = table.find_col(r"culvert\s*/?\s*type|^structure$|structure\s*$")
+    c_sr = table.find_col(r"^s[rl]")
+    heading_type = caption_type(table.caption) if c_type is None else None
+    first = next((r.cells[c_ch] for r in table.rows if parse_chainage(r.cells[c_ch])), "?")
+    table_key = f"{table.document} p{table.page_first}-{table.page_last} from {first}"
+    for idx, row in enumerate(table.rows, start=1):
+        cells = row.cells
+        chainage = parse_chainage(cells[c_ch])
+        if chainage is None:
+            continue
+        ev = {
+            role: _cell_evidence(store, table, row, col, confidence)
+            for role, col in (("chainage", c_ch), ("type", c_type))
+        }
+        raw_type = cells[c_type] if c_type is not None else heading_type
+        if heading_type:
+            loc = Locator(kind="pdf", document=table.document, page=table.page_first)
+            ev["type"] = store.add_evidence(loc, table.caption[-160:], "pdf-table-heading")
+        res.entities.append(
+            store.add_entity(
+                EntityType.STRUCTURE,
+                f"{table.document}#p{row.page}#{cells[c_sr] if c_sr is not None else idx}",
+                chainage_from_m=chainage,
+                chainage_to_m=chainage,
+                chainage_system=system,
+                props={
+                    "type": raw_type,
+                    "type_key": type_key(raw_type) if raw_type else None,
+                    "chainage_text": cells[c_ch],
+                    "source_document": table.document,
+                    "where": f"{res.table_label} p{row.page}",
+                    "table": table_key,
+                },
+                evidence={k: v.id for k, v in ev.items() if v is not None},
+            )
+        )
+    return res
+
+
+def schedule_b_structure_counts(
+    table: CollapsedTable, store: MemoryStore, *, confidence: float = 1.0
+) -> NormalizeResult:
+    """PARAM 'structure_count' per row of the summary table (structure name, total numbers).
+
+    A dash means none (0). A count that is neither a number nor a dash stays None.
+    """
+    res = NormalizeResult(table_label=_table_label(table))
+    c_name = table.find_col(r"name of.*structure|^structure")
+    c_num = table.find_col(r"total\s*numbers|\bnos\b|number")
+    if c_name is None or c_num is None or table.find_col(r"chainage") is not None:
+        return res
+    for row in table.rows:
+        name, raw = row.cells[c_name], row.cells[c_num]
+        if not name:
+            continue
+        count = 0.0 if raw and raw.strip() in ("-", "–", "Nil", "nil") else parse_number(raw)
+        ev = {
+            role: _cell_evidence(store, table, row, col, confidence)
+            for role, col in (("name", c_name), ("count", c_num))
+        }
+        res.entities.append(
+            store.add_entity(
+                EntityType.PARAM,
+                f"{table.document}#structure_count#{type_key(name)}",
+                props={
+                    "name": "structure_count",
+                    "type": _clean_label(name),
+                    "type_key": type_key(name),
+                    "count": None if count is None else int(count),
+                    "count_text": raw,
+                    "source_document": table.document,
+                    "where": f"{res.table_label} p{row.page}",
+                },
+                evidence={k: v.id for k, v in ev.items() if v is not None},
+            )
+        )
     return res

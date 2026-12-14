@@ -38,7 +38,18 @@ def build_manifest(
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "package": package.name,
         "files": [{"name": f.name, "sha256": sha256(f), "bytes": f.stat().st_size} for f in files],
-        "rules": [{"id": p.id, "title": p.title, "source": p.source} for p in packs],
+        "rules": [
+            {
+                "id": p.id,
+                "title": p.title,
+                "family": p.family,
+                "stage": p.stage,
+                "source": p.source,
+                "severity": p.severity.value,
+                "interpretation": " ".join(p.interpretation.split()),
+            }
+            for p in packs
+        ],
         **notes,
     }
 

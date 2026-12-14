@@ -1,0 +1,21 @@
+id: PKG-03
+family: package
+stage: 0
+title: No duplicated pages
+interpretation: >
+  A page whose full text is identical to another page, in the same or another document, is
+  flagged. It may be a deliberate repeat (an annexure) or a copy-paste that was not updated.
+  Short pages (covers, dividers) are not compared.
+inputs: [PARAM page_hash]
+check: package.duplicate_pages
+params: {}
+source: expert
+severity: advisory
+suggested_action: Confirm the repeat is intended; otherwise replace the stale page.
+tests:
+  - name: identical pages are flagged
+    entities:
+      - {type: PARAM, props: {name: page_hash, hash: h1}}
+      - {type: PARAM, props: {name: page_hash, hash: h1}}
+      - {type: PARAM, props: {name: page_hash, hash: h2}}
+    expect: {FAIL: 1, PASS: 1}

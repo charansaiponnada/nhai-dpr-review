@@ -1,0 +1,23 @@
+id: BOQ-01
+family: estimate
+stage: 1
+title: BOQ amount equals quantity times rate
+interpretation: >
+  In every abstract sheet (a header with Quantity, Rate and Amount), each priced item's amount
+  must equal its quantity times its rate, within rounding of one rupee. A difference above
+  material_rs is major (changes cost); below it, minor.
+inputs: [BOQ_ITEM]
+check: boq.item_amounts
+params: {tolerance_rs: 1.0, material_rs: 1000}
+source: expert
+severity: major
+suggested_action: Correct the amount formula or the quantity or rate it uses.
+tests:
+  - name: amount equal to quantity times rate passes
+    entities:
+      - {type: BOQ_ITEM, props: {qty: 10, rate: 2.5, amount: 25, description: x}}
+    expect: {PASS: 1, FAIL: 0}
+  - name: wrong amount fails
+    entities:
+      - {type: BOQ_ITEM, props: {qty: 10, rate: 2.5, amount: 30, description: x}}
+    expect: {FAIL: 1}

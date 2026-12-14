@@ -1,0 +1,45 @@
+id: X-01
+family: crossdoc
+stage: 2
+title: Project length agrees across documents
+interpretation: >
+  The schedules and reports declare the project's design extent ("Design Ch. a to Design Ch. b").
+  Every declared extent must be the same; every stated design length must equal the extent at
+  the precision it is written in; the TCS Schedule must start and end at the extent. Existing
+  lengths are compared only with each other (existing and design chainage are different
+  systems). A length whose sentence names no system and matches neither is a manual check.
+inputs: [PARAM project_extent, PARAM project_length, TCS_RANGE]
+check: crossdoc.project_length_agrees
+params: {tolerance_m: 0.5, major_diff_m: 100}
+source: expert
+severity: minor
+suggested_action: >
+  Confirm the design length against the plan and profile and correct the statement, or state
+  that the figure is an existing (or other) length.
+tests:
+  - name: design length at stated precision passes
+    entities:
+      - {type: PARAM, from: '10+000', to: '20+000', props: {name: project_extent, text: x, source_document: a, page: 1}}
+      - {type: PARAM, system: design, props: {name: project_length, value_km: 10.0, decimals: 1, text: x, source_document: b, page: 1}}
+    expect: {PASS: 1, FAIL: 0}
+  - name: design length off by 2 m fails
+    entities:
+      - {type: PARAM, from: '10+000', to: '20+000', props: {name: project_extent, text: x, source_document: a, page: 1}}
+      - {type: PARAM, system: design, props: {name: project_length, value_km: 10.002, decimals: 3, text: x, source_document: b, page: 1}}
+    expect: {FAIL: 1}
+  - name: existing length is never compared with the design extent
+    entities:
+      - {type: PARAM, from: '10+000', to: '20+000', props: {name: project_extent, text: x, source_document: a, page: 1}}
+      - {type: PARAM, system: existing, props: {name: project_length, value_km: 10.5, decimals: 1, text: x, source_document: b, page: 1}}
+      - {type: PARAM, system: existing, props: {name: project_length, value_km: 10.50, decimals: 2, text: x, source_document: c, page: 1}}
+    expect: {PASS: 2, FAIL: 0}
+  - name: unlabelled length matching nothing is a manual check
+    entities:
+      - {type: PARAM, from: '10+000', to: '20+000', props: {name: project_extent, text: x, source_document: a, page: 1}}
+      - {type: PARAM, system: unlabelled, props: {name: project_length, value_km: 10.4, decimals: 1, text: x, source_document: b, page: 1}}
+    expect: {MANUAL_CHECK: 1, FAIL: 0}
+  - name: TCS Schedule short of the extent fails
+    entities:
+      - {type: PARAM, from: '10+000', to: '20+000', props: {name: project_extent, text: x, source_document: a, page: 1}}
+      - {type: TCS_RANGE, from: '10+000', to: '19+500', tcs: 'TCS-1'}
+    expect: {PASS: 1, FAIL: 1}

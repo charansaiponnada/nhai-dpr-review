@@ -1,0 +1,35 @@
+id: X-02
+family: crossdoc
+stage: 2
+title: Structure numbers agree between Schedule B and the estimate
+interpretation: >
+  Schedule B summarises how many structures of each type the project has (box culverts,
+  minor bridges, VUPs ...). The cost estimate lists the structures it prices, one row each.
+  For each type the two numbers must be equal. A type the summary lists but no estimate sheet
+  prices is a manual check, because it may be costed under another sub-estimate.
+inputs: [PARAM structure_count, STRUCTURE]
+check: crossdoc.structure_counts_agree
+params: {}
+source: project
+severity: major
+suggested_action: >
+  Reconcile the structure list: correct the Schedule B summary or the estimate so the same
+  structures are scheduled and priced. X-03 lists the individual locations that differ.
+tests:
+  - name: equal numbers pass
+    entities:
+      - {type: PARAM, props: {name: structure_count, type: Box Culverts, type_key: boxculvert, count: 2, count_text: '02', source_document: sb, page: 1}}
+      - {type: STRUCTURE, kind: xlsx, at: '10+000', props: {type: Box Culvert, type_key: boxculvert}}
+      - {type: STRUCTURE, kind: xlsx, at: '11+000', props: {type: Box Culvert, type_key: boxculvert}}
+    expect: {PASS: 1, FAIL: 0}
+  - name: different numbers fail
+    entities:
+      - {type: PARAM, props: {name: structure_count, type: Box Culverts, type_key: boxculvert, count: 1, count_text: '01', source_document: sb, page: 1}}
+      - {type: STRUCTURE, kind: xlsx, at: '10+000', props: {type: Box Culvert, type_key: boxculvert}}
+      - {type: STRUCTURE, kind: xlsx, at: '11+000', props: {type: Box Culvert, type_key: boxculvert}}
+    expect: {FAIL: 1}
+  - name: type not priced anywhere is a manual check
+    entities:
+      - {type: PARAM, props: {name: structure_count, type: Canal Syphon, type_key: canalsyphon, count: 2, count_text: '02', source_document: sb, page: 1}}
+      - {type: STRUCTURE, kind: xlsx, at: '10+000', props: {type: Box Culvert, type_key: boxculvert}}
+    expect: {MANUAL_CHECK: 2, FAIL: 0}

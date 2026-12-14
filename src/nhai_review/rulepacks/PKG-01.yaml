@@ -1,0 +1,38 @@
+id: PKG-01
+family: package
+stage: 0
+title: Expected documents are present
+interpretation: >
+  A DPR submission is expected to contain the main report, the technical schedules, typical
+  cross-sections, plan and profile, alignment, cost estimate and the survey and investigation
+  reports named in the problem statement. Each is looked for by file name (and folder).
+inputs: [PARAM package_file]
+check: package.expected_documents
+params:
+  documents:
+    - {name: DPR main report, pattern: '\bdpr\b|detailed project report|main report'}
+    - {name: Schedule A, pattern: 'schedule[ _-]*a\b'}
+    - {name: Schedule B, pattern: 'schedule[ _-]*b\b'}
+    - {name: Schedule C, pattern: 'schedule[ _-]*c\b'}
+    - {name: Schedule D, pattern: 'schedule[ _-]*d\b'}
+    - {name: TCS Schedule, pattern: 'tcs schedule'}
+    - {name: Typical cross-section drawings, pattern: 'cross section'}
+    - {name: Plan and profile, pattern: 'plan\s*(&|and)\s*profile'}
+    - {name: Alignment (KMZ), pattern: '\.kmz$'}
+    - {name: Cost estimate, pattern: 'cost estimate'}
+    - {name: Traffic survey report, pattern: 'traffic'}
+    - {name: Pavement design report, pattern: 'pavement'}
+    - {name: Geotechnical / material investigation report, pattern: 'geotech|soil|material investigation'}
+    - {name: Bridge GADs (general arrangement drawings), pattern: '\bgad|general arrangement'}
+source: expert
+severity: major
+suggested_action: Ask the consultant for the missing document, or confirm where it is filed.
+tests:
+  - name: present and missing documents
+    params:
+      documents:
+        - {name: Schedule B, pattern: 'schedule[ _-]*b\b'}
+        - {name: Cost estimate, pattern: 'cost estimate'}
+    entities:
+      - {type: PARAM, from: '0+000', props: {name: package_file, file: 'Schedules/Schedule B.pdf'}}
+    expect: {PASS: 1, FAIL: 1}
