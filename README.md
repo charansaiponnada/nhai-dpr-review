@@ -8,6 +8,31 @@ that keep their source location, runs deterministic validators across them, and 
 severity-ranked observations for an officer to accept, reject or edit. A local language model is
 planned for narrative extraction and wording only; it never decides whether something is wrong.
 
+![Review UI: a cross-document finding with the source page and the cited cell highlighted](docs/images/review.png)
+
+## See it
+
+The officer review screen. Each observation has a severity, the rule that raised it and the
+evidence behind it. **Show in source** opens the cited PDF page with the value boxed in red, or the
+workbook cells around the cited cell. The officer accepts, rejects or asks for information, and
+that decision is saved next to the run. The screenshots use a synthetic package, not the
+hackathon sample.
+
+| Cost estimate: quantity x rate check with the workbook cells | Rules & coverage: what was checked, and how much passed |
+|---|---|
+| ![BOQ-01 finding with the workbook window around the cited cell](docs/images/workbook.png) | ![Rules tab with checked, pass and fail counts per rule](docs/images/rules.png) |
+
+Try it on the synthetic demo package:
+
+```bash
+pip install -e ".[dev]"
+python scripts/make_demo_package.py out/demo-package
+nhai-review run out/demo-package --out out/demo
+nhai-review serve --out out/demo --package out/demo-package
+```
+
+Open `http://127.0.0.1:8787`. Links like `#fi-000012:source` open a finding with its source.
+
 ## Principles
 
 - **Rules decide, models assist.** Every finding comes from a checkable rule.
