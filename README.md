@@ -76,7 +76,9 @@ silent pass. Nothing leaves the machine.
 | Completeness | **PKG-01** expected documents present · **PKG-03** duplicated pages across reports |
 | Extraction | **EXT-01** tables that failed verification are raised, not dropped |
 
-The full catalogue, including planned rules, is in [docs/rules.md](docs/rules.md).
+The full catalogue, including planned rules, is in [docs/rules.md](docs/rules.md). The complete
+project documentation is in [docs/documentation.md](docs/documentation.md), also as a
+[PDF](docs/documentation.pdf) (rebuild it with `python scripts/build_docs_pdf.py`).
 
 ## Impact
 

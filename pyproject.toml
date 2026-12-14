@@ -16,7 +16,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8,<9", "ruff>=0.5", "xlsxwriter>=3.1", "pglast>=6"]
+dev = ["pytest>=8,<9", "ruff>=0.5", "xlsxwriter>=3.1", "pglast>=6", "markdown>=3.5"]
 
 [project.scripts]
 nhai-review = "nhai_review.cli:main"
