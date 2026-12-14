@@ -39,7 +39,7 @@ local model, which is not configured; a model may extract or word text and never
 hashes, extraction stats and skipped files.
 
 - **Keys**: `j`/`k` or arrows move, `a` accept, `r` reject, `i` needs info.
-- **Links**: `#<finding id>` opens a finding with its source, `#<finding id>:<evidence id>` jumps
+- **Links**: `#<file name>` opens a file and its observations, `#<finding id>` opens a finding with its source, `#<finding id>:<evidence id>` jumps
   to one piece of evidence, `#rules` and `#package` open those views. `?engines` opens the engine
   menu on load (used for screenshots).
 

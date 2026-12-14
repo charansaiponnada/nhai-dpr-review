@@ -217,7 +217,7 @@ function renderList() {
   $('sugCount').textContent = state.filtered.length;
   renderChips();
   if (!state.filtered.length) {
-    $('sugList').innerHTML = '<p class="empty">No suggestions match these filters.</p>';
+    $('sugList').innerHTML = `<p class="empty">${state.file && !(state.byDoc.get(state.file) || []).length ? 'No observations point to this file.' : 'No suggestions match these filters.'}</p>`;
     $('sugPos').textContent = '';
     return;
   }
@@ -599,10 +599,19 @@ function bind() {
   });
 }
 
-// Deep links: #rules, #package, #<finding id>, #<finding id>:<evidence id>.
+// Deep links: #rules, #package, #<file name>, #<finding id>, #<finding id>:<evidence id>.
 function openFromHash() {
   const [target, ev] = decodeURIComponent(location.hash.slice(1)).split(':');
   if (target === 'rules' || target === 'package') { showView(target); selectFirst(); return; }
+  if (target && !target.startsWith('fi-') && (state.byDoc.has(target) || state.files.some(p => base(p) === target))) {
+    state.file = target;
+    state.filtered = state.data.findings.filter(matches).sort(compare);
+    renderTree();
+    openDoc(target);
+    if (state.filtered.length) select(state.filtered[0].id, { doc: target });
+    else renderList();
+    return;
+  }
   if (state.data.findings.some(f => f.id === target)) {
     const e = ev && state.evidence.get(ev);
     select(target, e ? { doc: docKey(e), ev: e.id } : {});
