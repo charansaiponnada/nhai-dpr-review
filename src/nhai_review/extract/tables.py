@@ -42,6 +42,7 @@ class RawTable:
     rows: List[List[Optional[str]]]
     bboxes: Optional[List[List[Optional[BBox]]]] = None  # same shape as rows
     source: str = ""
+    caption: str = ""  # text just above the table on its page (the table's heading)
 
     @property
     def ncols(self) -> int:
@@ -66,6 +67,7 @@ class CollapsedTable:
     grid_cols: int
     header_rows: int
     continued: bool = False
+    caption: str = ""
 
     def find_col(self, pattern: str) -> Optional[int]:
         rx = re.compile(pattern, re.I)
@@ -258,6 +260,7 @@ def collapse_table(
         grid_cols=ncols,
         header_rows=header_rows,
         continued=continued,
+        caption=raw.caption,
     )
 
 

@@ -23,6 +23,7 @@ from openpyxl.utils.cell import range_boundaries
 ERROR_VALUES = frozenset({"#REF!", "#N/A", "#VALUE!", "#DIV/0!", "#NAME?", "#NUM!", "#NULL!"})
 MAX_ROWS = 60_000  # sheets can report a million formatted rows; stop at real data
 MAX_COLS = 300
+SMALL_SHEET_CELLS = 50_000  # keep cached values only for sheets up to this many cells
 _ROW_MAX, _COL_MAX = 1_048_576, 16_384
 
 _NAME_PREFIX = re.compile(r"^\s*name of work\s*[:\-]\s*", re.I)
@@ -65,6 +66,8 @@ class WorkbookModel:
     sheets: Dict[str, SheetInfo] = field(default_factory=dict)
     errors: Dict[str, List[Tuple[int, int, str]]] = field(default_factory=dict)
     edges: List[Edge] = field(default_factory=list)
+    # Cached values of small sheets (abstracts, RECAP, structure lists): sheet -> (row, col) -> v
+    values: Dict[str, Dict[Tuple[int, int], object]] = field(default_factory=dict)
 
     def error_cells(self) -> set:
         return {(s, r, c) for s, items in self.errors.items() for r, c, _ in items}
@@ -148,9 +151,14 @@ def load_workbook_model(
                         info.n_formulas += 1
                         model.edges.extend(edges_from_formula(info.name, cell.row, cell.column, v))
             errors: List[Tuple[int, int, str]] = []
-            for row in wb_v[ws_f.title].iter_rows(max_row=max_rows, max_col=max_cols):
+            ws_v = wb_v[ws_f.title]
+            small = ws_v.max_row and ws_v.max_column  # unknown size counts as large
+            keep = {} if small and ws_v.max_row * ws_v.max_column <= SMALL_SHEET_CELLS else None
+            for row in ws_v.iter_rows(max_row=max_rows, max_col=max_cols):
                 for cell in row:
                     v = cell.value
+                    if keep is not None and v is not None and v != "":
+                        keep[(cell.row, cell.column)] = v
                     if not isinstance(v, str):
                         continue
                     if v in ERROR_VALUES:
@@ -159,6 +167,8 @@ def load_workbook_model(
                         info.header, info.header_cell = v, cell_address(cell.row, cell.column)
             if errors:
                 model.errors[info.name] = errors
+            if keep:
+                model.values[info.name] = keep
             model.sheets[info.name] = info
     finally:
         wb_f.close()

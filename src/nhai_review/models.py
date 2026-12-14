@@ -48,7 +48,7 @@ BBox = Tuple[float, float, float, float]
 class Locator(BaseModel):
     """Where a value lives. Boxes are in unrotated page coordinates."""
 
-    kind: Literal["pdf", "xlsx", "pptx", "kmz"]
+    kind: Literal["pdf", "xlsx", "pptx", "kmz", "package"]  # package: the file list itself
     document: str
     page: Optional[int] = None
     bbox: Optional[BBox] = None
@@ -64,6 +64,8 @@ class Locator(BaseModel):
             return f"{self.document} [{self.sheet}]!{self.cell or ''}".rstrip("!")
         if self.kind == "pptx":
             return f"{self.document} slide {self.slide}"
+        if self.kind == "package":
+            return f"package file list ({self.document})"
         return self.document
 
 
