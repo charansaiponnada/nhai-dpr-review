@@ -53,7 +53,11 @@ def _cmd_serve(args: argparse.Namespace) -> int:
     if not (out_dir / "findings.json").exists() or not (out_dir / "run_manifest.json").exists():
         print(f"missing findings.json/run_manifest.json in: {out_dir}", file=sys.stderr)
         return 2
-    server = serve(out_dir, host=args.host, port=args.port)
+    package = Path(args.package) if args.package else None
+    if package is not None and not package.is_dir():
+        print(f"not a folder: {package}", file=sys.stderr)
+        return 2
+    server = serve(out_dir, host=args.host, port=args.port, package_dir=package)
     url = f"http://{args.host}:{args.port}/"
     print(f"Serving NHAI DPR review UI at {url}")
     print(f"Output dir: {out_dir.resolve()}")
@@ -64,6 +68,28 @@ def _cmd_serve(args: argparse.Namespace) -> int:
         pass
     finally:
         server.server_close()
+    return 0
+
+
+def _cmd_sample(args: argparse.Namespace) -> int:
+    from .accuracy import sample
+
+    out_dir = Path(args.out)
+    csv_path = out_dir / "accuracy_sample.csv"
+    n = sample(out_dir / "findings.json", csv_path, args.per_rule)
+    print(f"{n} findings sampled to {csv_path}; fill the label column with tp, fp or unclear")
+    return 0
+
+
+def _cmd_score(args: argparse.Namespace) -> int:
+    from .accuracy import score
+
+    print(f"{'rule':8} {'tp':>4} {'fp':>4} {'unclr':>5} {'todo':>4}  precision")
+    for rule, s in score(Path(args.csv)).items():
+        print(
+            f"{rule:8} {s['tp']:4} {s['fp']:4} {s['unclear']:5} {s['unlabelled']:4}"
+            f"  {s['precision']:.2f}"
+        )
     return 0
 
 
@@ -82,7 +108,17 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_serve.add_argument("--out", default="out", help="output folder with findings.json")
     p_serve.add_argument("--host", default="127.0.0.1")
     p_serve.add_argument("--port", type=int, default=8787)
+    p_serve.add_argument(
+        "--package", help="package folder, to preview evidence in its source (read-only)"
+    )
     p_serve.set_defaults(func=_cmd_serve)
+    p_sample = sub.add_parser("sample", help="sample findings into a CSV for labelling")
+    p_sample.add_argument("--out", default="out", help="output folder with findings.json")
+    p_sample.add_argument("--per-rule", type=int, default=10, help="max per rule and verdict")
+    p_sample.set_defaults(func=_cmd_sample)
+    p_score = sub.add_parser("score", help="precision per rule from a labelled sample CSV")
+    p_score.add_argument("csv")
+    p_score.set_defaults(func=_cmd_score)
     args = parser.parse_args(argv)
     return args.func(args)
 
