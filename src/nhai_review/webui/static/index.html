@@ -7,60 +7,112 @@
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <header class="topbar">
+    <header class="top">
       <div class="brand">
-        <div class="mark" aria-hidden="true">DPR</div>
-        <div>
-          <h1>DPR Review Assistant</h1>
-          <p class="sub" id="packageLine">Loading run…</p>
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19 10 5h4l6 14"/><path d="M12 9v2M12 14v2"/></svg>
+        </div>
+        <div class="brand-text">
+          <div class="title">DPR Review Assistant</div>
+          <div class="crumb" id="crumb">Loading run…</div>
         </div>
       </div>
-      <div class="notice" role="note">
-        <strong>Machine-generated observations.</strong>
-        Every finding is a draft for officer review and links to its source evidence.
+
+      <nav class="views" role="tablist" aria-label="Views">
+        <button class="view on" data-view="review" role="tab">Review</button>
+        <button class="view" data-view="rules" role="tab">Rules</button>
+        <button class="view" data-view="package" role="tab">Package</button>
+      </nav>
+
+      <div class="top-right">
+        <div class="progress" id="progress" title="Officer decisions recorded"></div>
+        <div class="model">
+          <button class="btn outline" id="modelBtn" aria-haspopup="menu" aria-expanded="false">
+            <span class="pulse"></span><span id="modelName">Rules engine</span>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="menu" id="modelMenu" role="menu" hidden></div>
+        </div>
+        <button class="btn primary" id="exportBtn">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+          Export
+        </button>
       </div>
     </header>
 
-    <nav class="tabs" role="tablist">
-      <button class="tab active" data-tab="observations" role="tab">Observations</button>
-      <button class="tab" data-tab="rules" role="tab">Rules &amp; coverage</button>
-      <button class="tab" data-tab="package" role="tab">Package</button>
-    </nav>
+    <main id="view-review" class="ide">
+      <aside class="pane files" aria-label="Package files">
+        <div class="pane-head"><span>Files</span><span class="muted" id="fileCount"></span></div>
+        <div class="tree" id="tree"></div>
+        <div class="legend">
+          <span><i class="dot b-critical"></i>Critical</span><span><i class="dot b-major"></i>Major</span>
+          <span><i class="dot b-minor"></i>Minor</span><span><i class="dot b-advisory"></i>Advisory</span>
+          <span><i class="dot b-manual"></i>Manual</span><span><i class="dot b-alert"></i>Could not check</span>
+        </div>
+      </aside>
 
-    <main>
-      <section id="tab-observations" class="tabpanel">
-        <div class="strip" id="strip"></div>
-
-        <div class="toolbar">
-          <div class="families" id="families"></div>
-          <div class="toolbar-right">
-            <input id="searchInput" type="search" placeholder="Search title, chainage, sheet, page…" aria-label="Search" />
-            <select id="reviewFilter" aria-label="Review status">
-              <option value="">Any review status</option>
-              <option value="draft">Not reviewed</option>
-              <option value="accepted">Accepted</option>
-              <option value="rejected">Rejected</option>
-              <option value="needs_info">Needs info</option>
-            </select>
-            <button id="resetBtn" class="ghost">Reset</button>
-            <button id="exportBtn" class="primary">Export CSV</button>
+      <section class="pane doc" aria-label="Source document">
+        <div class="pane-head doc-head">
+          <div class="doc-title" id="docTitle"></div>
+          <div class="doc-tools" id="docTools">
+            <div class="pager" id="pager">
+              <button class="icon-btn" id="pagePrev" aria-label="Previous page">‹</button>
+              <span><span id="pageNow">1</span> of <span id="pageTotal">1</span></span>
+              <button class="icon-btn" id="pageNext" aria-label="Next page">›</button>
+            </div>
+            <span class="muted" id="docInfo"></span>
+            <div class="zoom">
+              <button class="icon-btn" id="zoomOut" aria-label="Zoom out">−</button>
+              <span id="zoomLbl">100%</span>
+              <button class="icon-btn" id="zoomIn" aria-label="Zoom in">+</button>
+            </div>
           </div>
         </div>
-        <div class="result-count" id="resultCount"></div>
-
-        <div class="workspace">
-          <div class="list" id="findingsList" tabindex="0" aria-label="Findings"></div>
-          <article class="detail" id="detail"><p class="empty">Select an observation.</p></article>
-        </div>
+        <div class="doc-body" id="docBody"></div>
       </section>
 
-      <section id="tab-rules" class="tabpanel" hidden>
+      <aside class="pane suggest" aria-label="Suggestions">
+        <div class="pane-head">
+          <span>Suggestions <span class="count" id="sugCount"></span></span>
+          <div class="seg" id="statusSeg" role="radiogroup" aria-label="Review status">
+            <button data-status="all" class="on">All</button>
+            <button data-status="open">Open</button>
+            <button data-status="reviewed">Reviewed</button>
+          </div>
+        </div>
+        <div class="sug-tools">
+          <div class="search">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="searchInput" type="search" placeholder="Search rule, chainage, sheet, page…" aria-label="Search" />
+          </div>
+          <div class="chips" id="sevChips"></div>
+        </div>
+        <div class="sug-list" id="sugList" tabindex="0"></div>
+        <div class="sug-nav">
+          <button class="btn outline sm" id="prevSug">↑ Previous</button>
+          <span class="muted" id="sugPos"></span>
+          <button class="btn outline sm" id="nextSug">Next ↓</button>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="status" id="statusBar">
+      <span id="stRun">Loading…</span>
+      <span class="grow"></span>
+      <span id="stDoc"></span>
+      <span>Local only · no network</span>
+      <span><kbd>j</kbd>/<kbd>k</kbd> move · <kbd>a</kbd> accept · <kbd>r</kbd> reject</span>
+    </footer>
+
+    <main id="view-rules" class="page-view" hidden>
+      <div class="page-inner">
+        <h2>Rules &amp; coverage</h2>
         <p class="lede">
           Every rule is deterministic: the same documents give the same observations. Thresholds come
           from the project's own documents (<em>project</em>) or a reviewed rule pack (<em>expert</em>),
           never from memory. Passes are counted so you can see what was checked and found consistent.
         </p>
-        <div class="table-wrap">
+        <div class="card table-card">
           <table class="rules">
             <thead>
               <tr><th>Rule</th><th>What it checks</th><th>Source</th><th class="n">Checked</th><th class="n">Pass</th><th class="n">Fail</th><th class="n">Manual</th><th class="n">Alert</th></tr>
@@ -68,15 +120,18 @@
             <tbody id="rulesBody"></tbody>
           </table>
         </div>
-      </section>
+      </div>
+    </main>
 
-      <section id="tab-package" class="tabpanel" hidden>
+    <main id="view-package" class="page-view" hidden>
+      <div class="page-inner">
+        <h2>Package</h2>
         <div class="pkg-grid">
-          <div><h3>Files read</h3><div id="filesList" class="simple-list"></div></div>
-          <div><h3>Extraction</h3><div id="extractionList" class="simple-list"></div></div>
-          <div><h3>Not read yet</h3><div id="skippedList" class="simple-list"></div></div>
+          <div class="card"><h3>Files read</h3><div id="filesList" class="simple-list"></div></div>
+          <div class="card"><h3>Extraction</h3><div id="extractionList" class="simple-list"></div></div>
+          <div class="card"><h3>Not read yet</h3><div id="skippedList" class="simple-list"></div></div>
         </div>
-      </section>
+      </div>
     </main>
 
     <script src="/app.js"></script>

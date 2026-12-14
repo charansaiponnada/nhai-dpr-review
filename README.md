@@ -8,21 +8,28 @@ that keep their source location, runs deterministic validators across them, and 
 severity-ranked observations for an officer to accept, reject or edit. A local language model is
 planned for narrative extraction and wording only; it never decides whether something is wrong.
 
-![Review UI: a cross-document finding with the source page and the cited cell highlighted](docs/images/review.png)
+![Review workspace: package files, the source PDF with evidence highlighted, and suggestions](docs/images/review.png)
 
 ## See it
 
-The officer review screen. Each observation has a severity, the rule that raised it and the
-evidence behind it. **Show in source** opens the cited PDF page with the value boxed in red, or the
-workbook cells around the cited cell. The officer accepts, rejects or asks for information, and
-that decision is saved next to the run. The screenshots use a synthetic package, not the
-hackathon sample.
+The review workspace has three panes, like a LaTeX editor next to its PDF:
 
-| Cost estimate: quantity x rate check with the workbook cells | Rules & coverage: what was checked, and how much passed |
+- **Files**: every file in the package, each with a count of its observations, coloured by the
+  worst severity.
+- **Source**: the real document. PDF pages are rendered with every cited value boxed in its
+  severity colour. Workbooks show the cells around the cited ones, with all of a finding's cells
+  (quantity, rate, amount) outlined together. Click a box to open its suggestion.
+- **Suggestions**: what each rule found, the evidence chips that jump to the source, a suggested
+  change, and Accept / Reject / Needs info with a note. Decisions are saved to `review.json` next
+  to the run (`j`/`k` to move, `a` to accept, `r` to reject).
+
+| Workbook evidence, outlined in place | Engine menu: rules decide, a local model may only assist |
 |---|---|
-| ![BOQ-01 finding with the workbook window around the cited cell](docs/images/workbook.png) | ![Rules tab with checked, pass and fail counts per rule](docs/images/rules.png) |
+| ![BOQ-01 finding: quantity, rate and amount cells outlined in the abstract sheet](docs/images/workbook.png) | ![Engine menu: rules engine active, local LLM not configured](docs/images/engines.png) |
 
-Try it on the synthetic demo package:
+![Rules tab: what each rule checks, its threshold source, and checked, pass and fail counts](docs/images/rules.png)
+
+The screenshots use a synthetic package, not the hackathon sample. Try it:
 
 ```bash
 pip install -e ".[dev]"
@@ -31,7 +38,7 @@ nhai-review run out/demo-package --out out/demo
 nhai-review serve --out out/demo --package out/demo-package
 ```
 
-Open `http://127.0.0.1:8787`. Links like `#fi-000012:source` open a finding with its source.
+Open `http://127.0.0.1:8787`. A link like `#fi-000012` opens that finding with its source.
 
 ## Principles
 

@@ -7,6 +7,9 @@ Serves the static frontend and JSON endpoints over an output directory produced 
 - ``GET /api/source?id=<evidence id>``: the evidence in its source document. A PDF page comes
   back as a PNG with the cited value highlighted; a workbook cell as JSON with the rows around
   it. Needs the package folder (``serve(..., package_dir=...)``); sources are opened read-only.
+- ``GET /api/doc?name=<file name>``: what the viewer needs for one package file: page sizes and
+  highlight boxes for every piece of evidence in a PDF, or the sheet names of a workbook.
+- ``GET /api/page?name=<file name>&page=<n>``: one full PDF page as a PNG.
 - ``POST /api/review``: save an officer's decision on a finding to ``review.json`` in the
   output folder. Findings themselves are never changed.
 
@@ -76,10 +79,7 @@ def render_pdf_evidence(path: Path, page_no: int, bbox, text: str) -> bytes:
         if bbox:
             rects.append(pymupdf.Rect(bbox))
         else:
-            for line in [ln.strip() for ln in (text or "").splitlines() if ln.strip()][:1] or [""]:
-                probe = " ".join(line.split()[:8])
-                if probe:
-                    rects.extend(page.search_for(probe)[:3])
+            rects.extend(_find_rects(page, text))
         for r in rects:
             page.draw_rect(r + (-3, -3, 3, 3), color=(0.85, 0.1, 0.1), width=1.6)
         clip = None
@@ -89,6 +89,44 @@ def render_pdf_evidence(path: Path, page_no: int, bbox, text: str) -> bytes:
             clip = pymupdf.Rect(0, max(0, top), page.rect.width, min(page.rect.height, bottom))
         pix = page.get_pixmap(matrix=pymupdf.Matrix(RENDER_ZOOM, RENDER_ZOOM), clip=clip)
         return pix.tobytes("png")
+
+
+def _find_rects(page, text: str) -> List[Any]:
+    for line in [ln.strip() for ln in (text or "").splitlines() if ln.strip()][:1]:
+        probe = " ".join(line.split()[:8])
+        if probe:
+            return page.search_for(probe)[:3]
+    return []
+
+
+def pdf_layout(path: Path, evidence: List[dict]) -> Dict[str, Any]:
+    """Page sizes and a box for each piece of evidence (its bbox, else a text search)."""
+    import pymupdf
+
+    with pymupdf.open(stream=path.read_bytes(), filetype="pdf") as doc:
+        pages = [[round(p.rect.width, 1), round(p.rect.height, 1)] for p in doc]
+        marks = []
+        for ev in evidence:
+            n = ev["locator"].get("page")
+            if not n or not 1 <= int(n) <= len(doc):
+                continue
+            bbox = ev["locator"].get("bbox")
+            rects = [bbox] if bbox else [list(r) for r in _find_rects(doc[int(n) - 1], ev["text"])]
+            for r in rects:
+                marks.append(
+                    {"evidence_id": ev["id"], "page": int(n), "bbox": [round(v, 1) for v in r]}
+                )
+    return {"kind": "pdf", "pages": pages, "marks": marks}
+
+
+@lru_cache(maxsize=48)
+def render_page(path: str, mtime: float, page_no: int) -> bytes:
+    import pymupdf
+
+    with pymupdf.open(stream=Path(path).read_bytes(), filetype="pdf") as doc:
+        if not 1 <= page_no <= len(doc):
+            raise ValueError("page out of range")
+        return doc[page_no - 1].get_pixmap(matrix=pymupdf.Matrix(2, 2)).tobytes("png")
 
 
 def workbook_window(path: Path, sheet: str, cell: str) -> Dict[str, Any]:
@@ -201,15 +239,71 @@ class ReviewHandler(BaseHTTPRequestHandler):
             return
         self._send_json(HTTPStatus.NOT_FOUND, {"error": f"no preview for {loc['kind']} evidence"})
 
+    def _doc_path(self, query: Dict[str, List[str]]) -> Optional[Path]:
+        if self.package_dir is None:
+            self._send_json(
+                HTTPStatus.NOT_FOUND, {"error": "serve --package <folder> to view files"}
+            )
+            return None
+        name = (query.get("name") or [""])[0]
+        path = _package_files(str(self.package_dir)).get(name)
+        if path is None:
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": f"{name} not in package"})
+        return path
+
+    def _api_doc(self, query: Dict[str, List[str]]) -> None:
+        path = self._doc_path(query)
+        if path is None:
+            return
+        suffix = path.suffix.lower()
+        if suffix == ".pdf":
+            findings_path = self.out_dir / "findings.json"
+            index = _evidence_index(str(findings_path), findings_path.stat().st_mtime)
+            evidence = [
+                e
+                for e in index.values()
+                if e["locator"]["kind"] == "pdf" and e["locator"].get("document") == path.name
+            ]
+            self._send_json(HTTPStatus.OK, pdf_layout(path, evidence))
+        elif suffix in (".xlsx", ".xlsm"):
+            self._send_json(
+                HTTPStatus.OK, {"kind": "xlsx", "sheets": _workbook(str(path)).sheetnames}
+            )
+        else:
+            self._send_json(HTTPStatus.OK, {"kind": "other"})
+
+    def _api_page(self, query: Dict[str, List[str]]) -> None:
+        path = self._doc_path(query)
+        if path is None:
+            return
+        try:
+            page_no = int((query.get("page") or ["1"])[0])
+            png = render_page(str(path), path.stat().st_mtime, page_no)
+        except ValueError as exc:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            return
+        self._send(HTTPStatus.OK, png, "image/png")
+
+    def _api_files(self) -> None:
+        files: List[str] = []
+        if self.package_dir is not None:
+            root = Path(self.package_dir)
+            files = sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file())
+        self._send_json(HTTPStatus.OK, {"files": files})
+
     def do_GET(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
         path = parsed.path
-        if path in ("/api/run", "/api/source"):
+        routes = {
+            "/api/run": lambda q: self._api_run(),
+            "/api/source": self._api_source,
+            "/api/doc": self._api_doc,
+            "/api/page": self._api_page,
+            "/api/files": lambda q: self._api_files(),
+        }
+        if path in routes:
             try:
-                if path == "/api/run":
-                    self._api_run()
-                else:
-                    self._api_source(parse_qs(parsed.query))
+                routes[path](parse_qs(parsed.query))
             except Exception as exc:  # pragma: no cover - defensive
                 self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(exc)})
             return

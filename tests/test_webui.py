@@ -120,6 +120,14 @@ def test_source_preview_and_review(tmp_path):
         with urllib.request.urlopen(f"{base}/api/source?id=ev-1", timeout=10) as resp:
             assert resp.headers["Content-Type"] == "image/png"
             assert resp.read()[:4] == b"\x89PNG"
+        with urllib.request.urlopen(f"{base}/api/doc?name=demo.pdf", timeout=10) as resp:
+            doc = json.loads(resp.read().decode("utf-8"))
+        assert doc["kind"] == "pdf" and len(doc["pages"]) == 1
+        assert doc["marks"] == [{"evidence_id": "ev-1", "page": 1, "bbox": [0, 0, 10, 10]}]
+        with urllib.request.urlopen(f"{base}/api/page?name=demo.pdf&page=1", timeout=10) as resp:
+            assert resp.read()[:4] == b"\x89PNG"
+        with urllib.request.urlopen(f"{base}/api/files", timeout=5) as resp:
+            assert json.loads(resp.read().decode("utf-8"))["files"] == ["demo.pdf"]
 
         def post(body: dict) -> int:
             req = urllib.request.Request(
