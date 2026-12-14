@@ -45,6 +45,26 @@ def test_schedule_b_ranges_detect_length_error_and_skip_noncontiguous_gaps(tmp_p
             assert ev.locator.page == 1
 
 
+def test_schedule_b_ambiguous_length_passes_on_any_matching_column(tmp_path):
+    rows = [
+        ["1", "10+000", "10+500", "500", "1000"],  # per-side matches span: PASS
+        ["2", "10+500", "11+000", "490", "980"],  # neither matches: ALERT, never FAIL
+    ]
+    pdf = tmp_path / "Schedule B amb.pdf"
+    make_schedule_b_pdf(pdf, rows, col4_label="Total Length (m)")
+    store = MemoryStore()
+    tables = collapse_document_tables(extract_raw_tables(pdf))
+    res = schedule_b_ranges_from_table(tables[0], store)
+    assert all(e.props["length_ambiguous"] for e in res.entities)
+
+    result = run_rules(store, load_packs(), only=["SCH-02"])
+    assert [s.passed for s in result.summaries] == [1]
+    (f,) = result.findings
+    assert f.verdict == Verdict.ALERT and "Sr. 2" in f.title
+    assert "980" in f.detail and "490" in f.detail
+    assert {store.evidence(r.evidence_id).text for r in f.evidence} >= {"10+500", "11+000"}
+
+
 def test_package_runs_schedule_b(tmp_path):
     pkg = tmp_path / "pkg"
     pkg.mkdir()

@@ -32,6 +32,27 @@ def length_equals_span(store: MemoryStore, params: Dict[str, Any]) -> Iterator[C
     for et in _entity_types(params):
         for e in store.entities(et):
             a, b, length = e.chainage_from_m, e.chainage_to_m, e.props.get("length_m")
+            candidates = e.props.get("length_candidates") or []
+            if a is not None and b is not None and length is None and candidates:
+                # Several length columns (per side, total): never FAIL on a guessed column.
+                hit = next(
+                    (lbl for lbl, v in candidates if v is not None and abs((b - a) - v) <= tol),
+                    None,
+                )
+                if hit:
+                    yield CheckOutcome.passed(f"{_label(e)}: {hit!r} matches chainage span")
+                    continue
+                yield CheckOutcome(
+                    Verdict.ALERT,
+                    f"{_label(e)}: no length column matches the chainage span",
+                    detail=(
+                        f"To minus From is {b - a:g} m; length columns read "
+                        + ", ".join(f"{lbl}={v!r}" for lbl, v in candidates)
+                        + ". Several length columns, so this is not raised as a FAIL."
+                    ),
+                    evidence=_refs(e, "from", "to", "length"),
+                )
+                continue
             if a is None or b is None or length is None:
                 yield CheckOutcome(
                     Verdict.ALERT,
